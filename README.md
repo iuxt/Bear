@@ -105,7 +105,7 @@ xattr -cr /Applications/TaskTick.app
 ```bash
 git clone https://github.com/iuxt/TaskTick.git
 cd TaskTick
-./scripts/build.py --install-macos
+./build.sh
 ```
 
 The script builds a Release app for this Mac, quits the running TaskTick instance, installs the new app to `/Applications/TaskTick.app`, and launches it. Xcode or Xcode Command Line Tools is required. It requests an administrator password if the installation directory is not writable.

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="sage" cx=".46" cy=".04" r=".92">
+      <stop stop-color="#B9DACE"/>
+      <stop offset=".76" stop-color="#88BCB2"/>
+      <stop offset="1" stop-color="#6D9F9D"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#sage)" d="M0 774C17 506 223 229 512 229S1007 506 1024 774V1024H0Z"/>
+</svg>

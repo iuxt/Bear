@@ -22,9 +22,8 @@ let package = Package(
                 "TaskTickCore"
             ],
             path: "Sources",
-            // AppIcon.icns is copied into the final app bundle by the build
-            // scripts; it is not a SwiftPM resource.
-            exclude: ["TaskTickCore", "Resources/AppIcon.icns"]
+            // scripts/build.py packages the app icon before signing.
+            exclude: ["TaskTickCore", "Resources/AppIcon.icon", "Resources/AppIcon.icns"]
         ),
         .testTarget(
             name: "TaskTickTests",

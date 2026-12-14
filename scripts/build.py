@@ -62,6 +62,25 @@ def docker_build(version, args):
     )
 
 
+def package_icon(resources, minimum_version):
+    sdk = output("xcrun", "--sdk", "macosx", "--show-sdk-version")
+    # /usr/bin/actool can be a shim even when only Command Line Tools are installed.
+    if int(sdk.split(".")[0]) < 26 or subprocess.run(
+        ("xcrun", "--find", "actool"), capture_output=True
+    ).returncode:
+        shutil.copy2(ROOT / "Sources/Resources/AppIcon.icns", resources)
+        return {"CFBundleIconFile": "AppIcon"}
+
+    with tempfile.TemporaryDirectory() as temporary:
+        partial = Path(temporary) / "icon.plist"
+        run("xcrun", "actool", ROOT / "Sources/Resources/AppIcon.icon",
+            "--compile", resources, "--platform", "macosx", "--target-device", "mac",
+            "--minimum-deployment-target", minimum_version, "--app-icon", "AppIcon",
+            "--output-partial-info-plist", partial, "--output-format", "human-readable-text",
+            "--warnings", "--errors")
+        return plistlib.loads(partial.read_bytes())
+
+
 def package_app(bundle, binary_dir, version, build_number):
     contents = bundle / "Contents"
     executable = contents / "MacOS/TaskTick"
@@ -69,7 +88,6 @@ def package_app(bundle, binary_dir, version, build_number):
     resources = contents / "Resources"
     resources.mkdir()
     shutil.copy2(binary_dir / "TaskTickApp", executable)
-    shutil.copy2(ROOT / "Sources/Resources/AppIcon.icns", resources)
     for resource_bundle in binary_dir.glob("*.bundle"):
         shutil.copytree(resource_bundle, resources / resource_bundle.name, symlinks=True)
     info = {
@@ -80,7 +98,6 @@ def package_app(bundle, binary_dir, version, build_number):
         "CFBundleShortVersionString": version,
         "CFBundlePackageType": "APPL",
         "CFBundleExecutable": "TaskTick",
-        "CFBundleIconFile": "AppIcon",
         "CFBundleDevelopmentRegion": "en",
         "CFBundleInfoDictionaryVersion": "6.0",
         "LSMinimumSystemVersion": "14.0",
@@ -91,6 +108,7 @@ def package_app(bundle, binary_dir, version, build_number):
         "LSUIElement": False,
         "CFBundleLocalizations": ["en", "zh-Hans"],
     }
+    info.update(package_icon(resources, info["LSMinimumSystemVersion"]))
     with (contents / "Info.plist").open("wb") as plist:
         plistlib.dump(info, plist)
 

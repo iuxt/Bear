@@ -104,7 +104,7 @@ xattr -cr /Applications/TaskTick.app
 ```bash
 git clone https://github.com/iuxt/TaskTick.git
 cd TaskTick
-./scripts/build.py --install-macos
+./build.sh
 ```
 
 脚本会构建本机架构的 Release 版本，退出正在运行的 TaskTick，安装到 `/Applications/TaskTick.app`，清理临时文件并自动启动。首次构建需要安装 Xcode 或 Xcode Command Line Tools；安装目录不可写时会请求管理员密码。

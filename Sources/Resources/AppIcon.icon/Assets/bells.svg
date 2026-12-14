@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="enamel" x1=".5" y1="0" x2=".5" y2="1">
+      <stop stop-color="#48807F"/>
+      <stop offset="1" stop-color="#235056"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#enamel)">
+    <path transform="translate(256 265) rotate(-38)" d="M-180 -24C-173 -106 -98 -155 0 -155S173 -106 180 -24C183 10 165 21 134 16Q0 -7 -134 16C-165 21 -183 10 -180 -24Z"/>
+    <path transform="translate(768 265) rotate(38)" d="M-180 -24C-173 -106 -98 -155 0 -155S173 -106 180 -24C183 10 165 21 134 16Q0 -7 -134 16C-165 21 -183 10 -180 -24Z"/>
+  </g>
+</svg>
