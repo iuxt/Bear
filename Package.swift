@@ -23,7 +23,8 @@ let package = Package(
             ],
             path: "Sources",
             // scripts/build.py packages the app icon before signing.
-            exclude: ["TaskTickCore", "Resources/AppIcon.icon", "Resources/AppIcon.icns"]
+            exclude: ["TaskTickCore", "Resources/AppIcon.icon", "Resources/AppIcon.icns"],
+            resources: [.copy("Resources/MenuBar")]
         ),
         .testTarget(
             name: "TaskTickTests",

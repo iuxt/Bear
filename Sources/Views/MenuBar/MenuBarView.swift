@@ -57,8 +57,10 @@ struct MenuBarView: View {
             // the old footer "Open" item).
             Button(action: openMainWindow) {
                 HStack {
-                    Image(systemName: "clock.badge.checkmark")
+                    Image(nsImage: scheduler.runningTaskIDs.isEmpty ? MenuBarIcon.idle : MenuBarIcon.running)
+                        .renderingMode(.template)
                         .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                     Text(L10n.tr("app.name"))
                         .font(.headline)
                     Spacer()
