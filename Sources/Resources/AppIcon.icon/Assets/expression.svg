@@ -6,9 +6,9 @@
     </linearGradient>
   </defs>
   <g fill="#252931">
-    <circle cx="363" cy="547" r="22"/>
-    <circle cx="661" cy="547" r="22"/>
+    <circle cx="363" cy="615" r="22"/>
+    <circle cx="661" cy="615" r="22"/>
   </g>
-  <path id="smile" d="M452 732C460 765 512 765 512 723V693M512 723C512 765 564 765 572 732" fill="none" stroke="#252931" stroke-width="13" stroke-linecap="round"/>
-  <path fill="url(#ink)" d="M512 620C472 620 440 629 440 654C440 682 478 709 512 709S584 682 584 654C584 629 552 620 512 620Z"/>
+  <path id="smile" d="M452 800C460 833 512 833 512 791V761M512 791C512 833 564 833 572 800" fill="none" stroke="#252931" stroke-width="13" stroke-linecap="round"/>
+  <path fill="url(#ink)" d="M512 688C472 688 440 697 440 722C440 750 478 777 512 777S584 750 584 722C584 697 552 688 512 688Z"/>
 </svg>

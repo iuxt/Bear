@@ -17,10 +17,10 @@
         </linearGradient>
       </defs>
       <g fill="url(#brass)">
-        <g transform="translate(256 265) rotate(-38)">
+        <g transform="translate(258 329) rotate(-38) scale(.94)">
           <rect x="-27" y="-189" width="54" height="365" rx="27" />
         </g>
-        <g transform="translate(768 265) rotate(38)">
+        <g transform="translate(766 329) rotate(38) scale(.94)">
           <rect x="-27" y="-189" width="54" height="365" rx="27" />
         </g>
       </g>
@@ -33,7 +33,7 @@
           <stop offset="1" stop-color="#6D9F9D" />
         </radialGradient>
       </defs>
-      <path fill="url(#sage)" d="M0 774C17 506 223 229 512 229S1007 506 1024 774V1024H0Z" />
+      <path fill="url(#sage)" d="M0 842C17 574 223 297 512 297S1007 574 1024 842V1024H0Z" />
     </g>
     <g id="bells">
       <defs>
@@ -43,13 +43,13 @@
         </linearGradient>
       </defs>
       <g fill="url(#enamel)">
-        <path transform="translate(256 265) rotate(-38)" d="M-180 -24C-173 -106 -98 -155 0 -155S173 -106 180 -24C183 10 165 21 134 16Q0 -7 -134 16C-165 21 -183 10 -180 -24Z" />
-        <path transform="translate(768 265) rotate(38)" d="M-180 -24C-173 -106 -98 -155 0 -155S173 -106 180 -24C183 10 165 21 134 16Q0 -7 -134 16C-165 21 -183 10 -180 -24Z" />
+        <path transform="translate(258 329) rotate(-38) scale(.94)" d="M-180 -24C-173 -106 -98 -155 0 -155S173 -106 180 -24C183 10 165 21 134 16Q0 -7 -134 16C-165 21 -183 10 -180 -24Z" />
+        <path transform="translate(766 329) rotate(38) scale(.94)" d="M-180 -24C-173 -106 -98 -155 0 -155S173 -106 180 -24C183 10 165 21 134 16Q0 -7 -134 16C-165 21 -183 10 -180 -24Z" />
       </g>
     </g>
     <g id="hands">
-      <path fill="none" stroke="#21494C" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" d="M430 362L512 432L630 317" />
-      <circle cx="512" cy="432" r="29" fill="#E5A760" />
+      <path fill="none" stroke="#21494C" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" d="M430 430L512 500L630 385" />
+      <circle cx="512" cy="500" r="29" fill="#E5A760" />
     </g>
     <g id="muzzle">
       <defs>
@@ -59,7 +59,7 @@
           <stop offset="1" stop-color="#E6DACF" />
         </radialGradient>
       </defs>
-      <path fill="url(#vanilla)" d="M87 1024C94 789 303 569 512 569S930 789 937 1024Z" />
+      <path fill="url(#vanilla)" d="M95 1024C135 816 323 637 512 637S889 816 929 1024Z" />
     </g>
     <g id="expression">
       <defs>
@@ -69,11 +69,11 @@
         </linearGradient>
       </defs>
       <g fill="#252931">
-        <circle cx="363" cy="547" r="22" />
-        <circle cx="661" cy="547" r="22" />
+        <circle cx="363" cy="615" r="22" />
+        <circle cx="661" cy="615" r="22" />
       </g>
-      <path id="smile" d="M452 732C460 765 512 765 512 723V693M512 723C512 765 564 765 572 732" fill="none" stroke="#252931" stroke-width="13" stroke-linecap="round" />
-      <path fill="url(#ink)" d="M512 620C472 620 440 629 440 654C440 682 478 709 512 709S584 682 584 654C584 629 552 620 512 620Z" />
+      <path id="smile" d="M452 800C460 833 512 833 512 791V761M512 791C512 833 564 833 572 800" fill="none" stroke="#252931" stroke-width="13" stroke-linecap="round" />
+      <path fill="url(#ink)" d="M512 688C472 688 440 697 440 722C440 750 478 777 512 777S584 750 584 722C584 697 552 688 512 688Z" />
     </g>
   </g>
 </svg>

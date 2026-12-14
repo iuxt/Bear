@@ -6,5 +6,5 @@
       <stop offset="1" stop-color="#E6DACF"/>
     </radialGradient>
   </defs>
-  <path fill="url(#vanilla)" d="M87 1024C94 789 303 569 512 569S930 789 937 1024Z"/>
+  <path fill="url(#vanilla)" d="M95 1024C135 816 323 637 512 637S889 816 929 1024Z"/>
 </svg>
