@@ -7,8 +7,20 @@ enum MenuBarIcon {
     static let idle = load("Idle", fallback: "alarm")
     static let running = load("Running", fallback: "alarm.fill")
 
+    private final class BundleLocator {}
+
+    private static let resourceBundle: Bundle? = {
+        // The packaged app puts the bundle in Contents/Resources. SwiftPM's
+        // generated Bundle.module can trap before the system icon fallback runs.
+        let name = "TaskTick_TaskTickApp"
+        let url = Bundle.main.url(forResource: name, withExtension: "bundle")
+            ?? Bundle(for: BundleLocator.self).url(forResource: name, withExtension: "bundle")
+            ?? Bundle.main.bundleURL.appendingPathComponent("\(name).bundle")
+        return Bundle(url: url)
+    }()
+
     private static func load(_ name: String, fallback: String) -> NSImage {
-        let url = Bundle.module.url(forResource: name, withExtension: "svg", subdirectory: "MenuBar")
+        let url = resourceBundle?.url(forResource: name, withExtension: "svg", subdirectory: "MenuBar")
         let image = url.flatMap(NSImage.init(contentsOf:))
             ?? NSImage(systemSymbolName: fallback, accessibilityDescription: nil)
             ?? NSImage()
