@@ -182,7 +182,8 @@ struct ReviewRegressionTests {
         #expect(!TaskScheduler.shared.runningTaskIDs.contains(task.id))
         try "#!/bin/sh\necho recovered\n".write(to: file, atomically: true, encoding: .utf8)
         let deadline = Date().addingTimeInterval(5)
-        while LiveOutputManager.shared.stdout(for: task.id) != "recovered", Date() < deadline {
+        while (LiveOutputManager.shared.stdout(for: task.id) != "recovered"
+               || LiveOutputManager.shared.isTracking(task.id)), Date() < deadline {
             try await Task.sleep(for: .milliseconds(25))
         }
         #expect(LiveOutputManager.shared.stdout(for: task.id) == "recovered")

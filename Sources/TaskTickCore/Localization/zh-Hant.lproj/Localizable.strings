@@ -528,3 +528,9 @@
 "clear_logs.failed.title" = "清空日誌失敗";
 "clear_logs.failed.message" = "無法清空日誌檔案：%@";
 "task.detail.log_directory" = "日誌資料夾";
+
+"crontab.read_failed" = "無法讀取 crontab，請檢查權限並重新開啟此視窗。";
+"crontab.comment.failed" = "任務已匯入，但無法更新 crontab。請核對目前的項目，避免重複執行。";
+"service.log.invalid" = "請選擇一般日誌檔案或輸入新檔案路徑。";
+"editor.deleted" = "此任務已刪除。要將草稿另存為新任務嗎？";
+"editor.save_new" = "另存為新任務";

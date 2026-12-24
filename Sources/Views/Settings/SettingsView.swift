@@ -464,7 +464,7 @@ struct SettingsView: View {
                 }
             }
         } message: {
-            Text(L10n.tr("settings.backup.delete_confirm.message"))
+            Text(L10n.tr("settings.backup.delete_confirm.message") + "\n" + (backupToDelete?.url.path ?? ""))
         }
     }
 

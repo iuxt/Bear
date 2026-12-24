@@ -83,10 +83,8 @@ public final class ExecutionLog {
     /// process never reached `setpgid` (start failure).
     public var pid: Int32?
 
-    /// Output of `ps -p <pid> -o lstart=` captured right after spawn.
-    /// Used as a PID-reuse fingerprint on reconcile: if the live PID's
-    /// current lstart differs from this string, the PID has been recycled
-    /// to a different process and we must NOT signal it.
+    /// Kernel start time captured at spawn, or a legacy ps display string.
+    /// A different start time means the PID has been recycled.
     public var processStartTime: String?
 
     public init(

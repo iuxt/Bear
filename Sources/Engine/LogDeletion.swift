@@ -40,7 +40,7 @@ enum LogDeletion {
     /// can't trap. No-ops on an empty (or fully stale) input.
     @MainActor
     static func delete(_ logs: [ExecutionLog], in context: ModelContext) {
-        let live = logs.filter { $0.modelContext != nil }
+        let live = logs.filter { $0.modelContext === context && !$0.isDeleted && $0.status != .running }
         guard !live.isEmpty else { return }
 
         let fileURLs = live.compactMap { $0.outputFilePath }.map { URL(fileURLWithPath: $0) }
@@ -62,7 +62,7 @@ enum LogDeletion {
             return
         }
 
-        for url in fileURLs { try? FileManager.default.removeItem(at: url) }
+        for url in fileURLs { try? LogFileWriter.removeFile(url) }
 
         for task in affected where task.modelContext != nil {
             task.executionCount = task.executionLogs.filter { $0.modelContext != nil }.count

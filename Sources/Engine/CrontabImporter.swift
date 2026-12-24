@@ -9,6 +9,8 @@ struct CrontabImporter {
         let cronExpression: String
         let command: String
         let originalLine: String
+        fileprivate(set) var lineIndex = -1
+        fileprivate var snapshot: String?
         let environment: [String: String]
 
         init(
@@ -25,35 +27,41 @@ struct CrontabImporter {
     }
 
     /// Read current user's crontab entries
-    static func readCrontab() async -> [CrontabEntry] {
-        await Task.detached(priority: .userInitiated) {
-            readCrontabBlocking()
+    static func readCrontab() async throws -> [CrontabEntry] {
+        try await Task.detached(priority: .userInitiated) {
+            parseSnapshot(try readSnapshot(allowMissing: true))
         }.value
     }
 
-    private static func readCrontabBlocking() -> [CrontabEntry] {
+    static func readSnapshot(
+        allowMissing: Bool = false, executable: URL = URL(fileURLWithPath: "/usr/bin/crontab")
+    ) throws -> String {
         let process = Process()
         let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/crontab")
+        process.executableURL = executable
         process.arguments = ["-l"]
         process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
-        do {
-            try process.run()
-        } catch {
-            return []
-        }
-
+        let errors = try ProcessInput.file("")
+        process.standardError = errors
+        try process.run()
         // Drain while the child is running. Waiting first can deadlock when a
         // large crontab fills the pipe and blocks the child before it exits.
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        guard let output = String(data: data, encoding: .utf8) else { return [] }
+        if allowMissing, process.terminationReason == .exit, process.terminationStatus == 1, data.isEmpty {
+            try errors.seek(toOffset: 0)
+            let diagnostic = try errors.readToEnd() ?? Data()
+            if String(decoding: diagnostic, as: UTF8.self).contains("no crontab for") { return "" }
+        }
+        guard process.terminationReason == .exit, process.terminationStatus == 0,
+              let output = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadUnknown) }
+        return output
+    }
 
+    static func parseSnapshot(_ output: String) -> [CrontabEntry] {
         var entries: [CrontabEntry] = []
         var environment: [String: String] = [:]
-        for line in output.components(separatedBy: .newlines) {
+        for (index, line) in output.components(separatedBy: "\n").enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
             if let assignment = parseEnvironmentAssignment(trimmed) {
@@ -61,7 +69,9 @@ struct CrontabImporter {
                 continue
             }
 
-            if let entry = parseCrontabLine(trimmed, environment: environment) {
+            if var entry = parseCrontabLine(trimmed, environment: environment) {
+                entry.lineIndex = index
+                entry.snapshot = output
                 entries.append(entry)
             }
         }
@@ -258,54 +268,37 @@ struct CrontabImporter {
         }.value
     }
 
-    private static func commentOutEntriesBlocking(_ entries: [CrontabEntry]) -> Bool {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/crontab")
-        process.arguments = ["-l"]
-        process.standardOutput = pipe
-        process.standardError = FileHandle.nullDevice
-
+    static func commentOutEntriesBlocking(
+        _ entries: [CrontabEntry],
+        read: () throws -> String = { try readSnapshot() },
+        install: (String) throws -> Bool = installSnapshot
+    ) -> Bool {
         do {
-            try process.run()
-        } catch {
-            return false
-        }
-
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard var content = String(data: data, encoding: .utf8) else { return false }
-
-        let originalLines = Set(entries.map(\.originalLine))
-
-        // Comment out matching lines
-        let lines = content.components(separatedBy: "\n")
-        let updatedLines = lines.map { line -> String in
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if originalLines.contains(trimmed) {
-                return "# [TaskTick imported] " + line
+            guard let snapshot = entries.first?.snapshot, !snapshot.isEmpty,
+                  try read().utf8.elementsEqual(snapshot.utf8) else { return false }
+            var lines = snapshot.components(separatedBy: "\n")
+            for entry in entries {
+                let index = entry.lineIndex
+                guard entry.snapshot == snapshot, lines.indices.contains(index),
+                      lines[index].trimmingCharacters(in: .whitespaces) == entry.originalLine
+                else { return false }
+                lines[index] = "# [TaskTick imported] " + lines[index]
             }
-            return line
-        }
-        content = updatedLines.joined(separator: "\n")
-
-        // Write back
-        let writeProcess = Process()
-        let inputPipe = Pipe()
-        writeProcess.executableURL = URL(fileURLWithPath: "/usr/bin/crontab")
-        writeProcess.arguments = ["-"]
-        writeProcess.standardInput = inputPipe
-
-        do {
-            try writeProcess.run()
-            guard let data = content.data(using: .utf8) else { return false }
-            inputPipe.fileHandleForWriting.write(data)
-            inputPipe.fileHandleForWriting.closeFile()
-            writeProcess.waitUntilExit()
-            return writeProcess.terminationStatus == 0
+            return try install(lines.joined(separator: "\n"))
         } catch {
             return false
         }
+    }
+
+    private static func installSnapshot(_ text: String) throws -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/crontab")
+        process.arguments = ["-"]
+        process.standardInput = try ProcessInput.file(text)
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationReason == .exit && process.terminationStatus == 0
     }
 
     /// Generate a readable task name from the command

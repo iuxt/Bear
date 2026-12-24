@@ -92,9 +92,12 @@ enum TaskLogFiles {
         // Name-based folders may contain another task's files. Ownership comes
         // from the saved execution paths, never from scanning the whole folder.
         // Include the default/legacy manual file, plus a service's custom path.
-        var streamingURLs = [LogFileWriter.fileURL(for: task.name, taskId: task.id)].compactMap { $0 }
-        if task.isBackgroundService, let path = task.serviceLogPath, !path.isEmpty {
-            streamingURLs.append(URL(fileURLWithPath: NSString(string: path).expandingTildeInPath))
+        let streamingURLs = [LogFileWriter.fileURL(for: task.name, taskId: task.id)].compactMap { $0 }
+        if task.isBackgroundService, task.serviceLogEnabled, let path = task.serviceLogPath, !path.isEmpty {
+            let custom = URL(fileURLWithPath: NSString(string: path).expandingTildeInPath)
+            urls.formUnion(LogFileWriter.filesIncludingArchives(at: custom).filter {
+                LogFileWriter.owns($0, owner: task.id)
+            })
         }
         for url in streamingURLs {
             urls.formUnion(LogFileWriter.filesIncludingArchives(at: url))

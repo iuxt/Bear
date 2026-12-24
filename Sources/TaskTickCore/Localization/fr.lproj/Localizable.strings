@@ -478,3 +478,12 @@
 "common.no" = "No";
 
 "time.just_now" = "à l'instant";
+
+"crontab.read_failed" = "Impossible de lire crontab. Vérifiez les autorisations et rouvrez cette fenêtre.";
+"crontab.comment.failed" = "Les tâches ont été importées, mais crontab n’a pas pu être mis à jour. Vérifiez les entrées pour éviter les doubles exécutions.";
+"service.log.invalid" = "Choisissez un fichier journal ordinaire ou saisissez un nouveau chemin de fichier.";
+"editor.deleted" = "Cette tâche a été supprimée. Enregistrer le brouillon comme nouvelle tâche ?";
+"editor.save_new" = "Enregistrer comme nouvelle tâche";
+"task.detail.log_directory" = "Dossier des journaux";
+"clear_logs.failed.title" = "Impossible de vider les journaux";
+"clear_logs.failed.message" = "Impossible de vider les fichiers journaux : %@";

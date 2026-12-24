@@ -99,7 +99,7 @@ final class LogRetentionManager {
                     await withCheckedContinuation { continuation in
                         fileQueue.async {
                             for path in batch.filePaths {
-                                try? FileManager.default.removeItem(atPath: path)
+                                try? LogFileWriter.removeFile(URL(fileURLWithPath: path))
                             }
                             continuation.resume()
                         }

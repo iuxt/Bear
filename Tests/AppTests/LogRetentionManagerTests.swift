@@ -11,7 +11,9 @@ struct LogRetentionManagerTests {
     func removesOnlyExpiredFinishedLogs(inMemory: Bool) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
+        // SwiftData may resolve faults on a private queue after the final
+        // context releases. Keep the SQLite files alive through test teardown.
+        atexit_b { @Sendable in try? FileManager.default.removeItem(at: directory) }
         try await validateCleanup(in: directory, inMemory: inMemory)
     }
 

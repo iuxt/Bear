@@ -55,7 +55,13 @@ final class ScriptExecutor: ObservableObject {
 
     static let shared = ScriptExecutor()
     private let executionSemaphore = DispatchSemaphore(value: 8)
+    weak var scheduler: TaskScheduler?
     private var stoppedServiceIDs: Set<UUID> = []
+
+    func canAutoStart(_ id: UUID) -> Bool {
+        !stoppedServiceIDs.contains(id) && serviceRestartDates[id] == nil && activeLogs[id] == nil
+    }
+
     private var serviceRestartTasks: [UUID: Task<Void, Never>] = [:]
     private var serviceRestartBackoffs: [UUID: ServiceRestartBackoff] = [:]
 
@@ -75,10 +81,10 @@ final class ScriptExecutor: ObservableObject {
     /// Four cases:
     ///   1. log.pid == nil → legacy entry pre-dating this feature. Mark cancelled.
     ///   2. PID dead       → process exited while we were down. Mark cancelled.
-    ///   3. PID alive, lstart mismatch → PID was recycled to a different
+    ///   3. PID alive, start time mismatch → PID was recycled to a different
     ///      process. Mark cancelled. NEVER signal — the new owner may be
     ///      anything (Safari, etc.) and killing it would be catastrophic.
-    ///   4. PID alive, lstart match → adopt. The scheduler reserves these IDs
+    ///   4. PID alive, start time match → adopt. The scheduler reserves these IDs
     ///      before dispatching any time-based or launch-triggered work.
     func reconcileRunningLogs(in context: ModelContext) {
         let runningRaw = ExecutionStatus.running.rawValue
@@ -123,8 +129,10 @@ final class ScriptExecutor: ObservableObject {
                 continue
             }
 
+            let identity = ProcessReconciler.Identity(pid: pid, startTime: recordedStart)
             let currentStart = ProcessReconciler.startTime(pid: pid)
-            guard currentStart == recordedStart else {
+            let status = identity.status
+            guard status != .gone else {
                 // Case 3: PID recycled — do NOT touch the live process
                 log.status = .cancelled
                 log.finishedAt = now
@@ -140,7 +148,9 @@ final class ScriptExecutor: ObservableObject {
 
             // Case 4: adopt
             if let taskID = log.task?.id {
-                adoptedProcesses[taskID] = ProcessReconciler.Identity(pid: pid, startTime: recordedStart)
+                let fingerprint = status == .current ? currentStart ?? recordedStart : recordedStart
+                log.processStartTime = fingerprint
+                adoptedProcesses[taskID] = ProcessReconciler.Identity(pid: pid, startTime: fingerprint)
                 adoptedContexts[taskID] = context
                 if (log.stdout ?? "").isEmpty == false {
                     log.stdout = (log.stdout ?? "") +
@@ -190,7 +200,8 @@ final class ScriptExecutor: ObservableObject {
         // spinner, detail view stop button) reacts consistently regardless of
         // which entry point triggered the run. Set is idempotent, so callers
         // that also insert (TaskScheduler.fireTask) stay correct.
-        TaskScheduler.shared.runningTaskIDs.insert(task.id)
+        let coordinator = scheduler ?? TaskScheduler.shared
+        let ownsReservation = coordinator.runningTaskIDs.insert(task.id).inserted
         serviceRestartDates.removeValue(forKey: task.id)
         let executionTaskID = task.id
         let startTime = Date()
@@ -209,7 +220,7 @@ final class ScriptExecutor: ObservableObject {
             executionContexts.removeValue(forKey: executionLogID)
             executionControls.removeValue(forKey: executionTaskID)
             runningProcesses.removeValue(forKey: executionTaskID)
-            TaskScheduler.shared.runningTaskIDs.remove(executionTaskID)
+            if ownsReservation { coordinator.executionDidFinish(executionTaskID) }
         }
         modelContext.insert(log)
         // This is a durable execution counter, not a mirror of retained logs.
@@ -327,7 +338,7 @@ final class ScriptExecutor: ObservableObject {
         // writer is being opened; do not resurrect it or leave an orphan file.
         guard task.modelContext != nil else {
             logFileWriter?.close()
-            if let url = logFileWriter?.fileURL { try? FileManager.default.removeItem(at: url) }
+            if !isBackgroundService, let url = logFileWriter?.fileURL { try? LogFileWriter.removeFile(url) }
             LiveOutputManager.shared.stopTracking(taskId: taskId)
             let cancelled = ExecutionLog(triggeredBy: triggeredBy)
             cancelled.status = .cancelled
@@ -494,7 +505,7 @@ final class ScriptExecutor: ObservableObject {
         for url in TaskLogFiles.urls(for: task) where !activeFiles.contains(url) {
             if isScheduled && !runningFiles.contains(url) {
                 if FileManager.default.fileExists(atPath: url.path) {
-                    try FileManager.default.removeItem(at: url)
+                    try LogFileWriter.removeFile(url)
                 }
             } else {
                 try LogFileWriter.truncate(url)
@@ -555,7 +566,7 @@ final class ScriptExecutor: ObservableObject {
             self.serviceRestartTasks.removeValue(forKey: taskId)
             guard !self.isSuspendedForRestore,
                   !self.stoppedServiceIDs.contains(taskId),
-                  !TaskScheduler.shared.runningTaskIDs.contains(taskId) else {
+                  !(self.scheduler ?? TaskScheduler.shared).runningTaskIDs.contains(taskId) else {
                 self.serviceRestartDates.removeValue(forKey: taskId)
                 self.serviceRestartBackoffs.removeValue(forKey: taskId)
                 return
@@ -609,7 +620,7 @@ final class ScriptExecutor: ObservableObject {
                 self.adoptedProcesses.removeValue(forKey: taskId)
                 self.adoptedStopTasks.removeValue(forKey: taskId)
                 self.adoptedStopGroups.removeValue(forKey: taskId)
-                TaskScheduler.shared.runningTaskIDs.remove(taskId)
+                (self.scheduler ?? TaskScheduler.shared).executionDidFinish(taskId)
             }
         }
     }
@@ -620,14 +631,14 @@ final class ScriptExecutor: ObservableObject {
         var exited: Set<UUID> = []
         let snapshot = adoptedProcesses
         for (taskId, identity) in snapshot {
-            guard adoptedStopTasks[taskId] == nil, !identity.isCurrent else { continue }
+            guard adoptedStopTasks[taskId] == nil, identity.status == .gone else { continue }
             adoptedProcesses.removeValue(forKey: taskId)
             let owningContext = adoptedContexts.removeValue(forKey: taskId) ?? context
             let startedAt = activeLogs[taskId]?.startedAt
                 ?? (try? owningContext.fetch(FetchDescriptor<ExecutionLog>(
                     predicate: #Predicate { $0.task?.id == taskId && $0.statusRaw == "running" }
                 )).first?.startedAt)
-            TaskScheduler.shared.runningTaskIDs.remove(taskId)
+            (scheduler ?? TaskScheduler.shared).runningTaskIDs.remove(taskId)
             finalizeAdoptedLog(taskId: taskId,
                 reason: "[TaskTick] Adopted process \(identity.pid) exited externally.", in: owningContext)
             do { try owningContext.save() }
@@ -765,6 +776,7 @@ final class ScriptExecutor: ObservableObject {
         private let maximumBytes: Int?
         let fileWriter: LogFileWriter?
         private let batcher: IOBatcher?
+        private var scanner = NotificationDirectiveScanner()
         private var outputGeneration = 0
 
         init(maximumBytes: Int?, fileWriter: LogFileWriter?, batcher: IOBatcher?) {
@@ -783,16 +795,18 @@ final class ScriptExecutor: ObservableObject {
             try fileWriter?.clear(includingArchives: true)
             _stdout.data.removeAll(keepingCapacity: true)
             _stderr.data.removeAll(keepingCapacity: true)
+            scanner = NotificationDirectiveScanner()
             batcher?.clear()
             outputGeneration += 1
         }
 
-        func appendStdout(_ data: Data) {
-            lock.lock()
+        func consumeStdout(_ input: Data?) -> [NotificationDirective] {
+            lock.lock(); defer { lock.unlock() }
+            let (data, directives) = input.map(scanner.feed) ?? scanner.flush()
             append(data, to: _stdout)
             fileWriter?.append(data)
             batcher?.appendStdout(data)
-            lock.unlock()
+            return directives
         }
 
         func appendStderr(_ data: Data) {
@@ -1087,7 +1101,6 @@ final class ScriptExecutor: ObservableObject {
                 if let envVars = environmentVariables {
                     process.environment = ProcessInfo.processInfo.environment.merging(envVars) { _, new in new }
                 }
-                let scanner = NotificationDirectiveScanner()
                 let gate = DirectiveNotificationGate()
                 let fireDirective: @Sendable (NotificationDirective) -> Void = { directive in
                     DispatchQueue.main.async {
@@ -1099,9 +1112,7 @@ final class ScriptExecutor: ObservableObject {
                 }
                 func consume(_ data: Data, stdout: Bool) {
                     if stdout {
-                        let (bytes, directives) = scanner.feed(data)
-                        directives.forEach(fireDirective)
-                        outputBuffer.appendStdout(bytes)
+                        outputBuffer.consumeStdout(data).forEach(fireDirective)
                     } else {
                         outputBuffer.appendStderr(data)
                     }
@@ -1191,9 +1202,7 @@ final class ScriptExecutor: ObservableObject {
                     Thread.sleep(forTimeInterval: 0.01)
                 }
                 process.waitUntilExit()
-                let (tail, directives) = scanner.flush()
-                directives.forEach(fireDirective)
-                outputBuffer.appendStdout(tail)
+                outputBuffer.consumeStdout(nil).forEach(fireDirective)
                 logFileWriter?.close()
                 let snapshot = outputBuffer.read()
                 let exitCode = Int(process.terminationStatus)

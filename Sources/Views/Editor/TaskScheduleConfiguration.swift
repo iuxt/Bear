@@ -21,6 +21,13 @@ struct TaskScheduleConfiguration {
     var runMissedExecution = false
     var runOnLaunch = false
 
+    static func legacyInterval(_ task: ScheduledTask) -> Self? {
+        guard task.schedule == .interval, task.scheduledDate == nil,
+              let seconds = task.intervalSeconds, seconds > 0 else { return nil }
+        return Self(hasDate: false, hasTime: false, repeatType: .custom,
+                    customIntervalValue: seconds, customIntervalUnit: .second)
+    }
+
     func apply(to task: ScheduledTask) {
         task.isManualOnly = isManualOnly
         task.hasDate = !useCron && hasDate

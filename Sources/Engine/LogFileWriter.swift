@@ -12,6 +12,7 @@ import TaskTickCore
 /// breakage must never take down a task run.
 final class LogFileWriter: @unchecked Sendable {
     let fileURL: URL
+    private let customOwner: UUID?
     private var handle: FileHandle?
     private let queue = DispatchQueue(label: "com.iuxt.tasktick.logwriter")
     private let maximumBytes: Int64
@@ -44,13 +45,10 @@ final class LogFileWriter: @unchecked Sendable {
             guard let defaultURL = Self.fileURL(for: taskName, taskId: taskId) else { return nil }
             url = defaultURL
         }
+        let owner = (path?.isEmpty == false && append) ? taskId : nil
+        self.customOwner = owner
+        guard let handle = Self.openLog(url, owner: owner, append: append) else { return nil }
         let fm = FileManager.default
-        if !append, fm.fileExists(atPath: url.path) {
-            guard (try? Data().write(to: url)) != nil else { return nil }
-        } else if !fm.fileExists(atPath: url.path) {
-            guard fm.createFile(atPath: url.path, contents: nil) else { return nil }
-        }
-        guard let handle = try? FileHandle(forWritingTo: url) else { return nil }
         if append { _ = try? handle.seekToEnd() }
         let attributes = try? fm.attributesOfItem(atPath: url.path)
         let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
@@ -123,7 +121,7 @@ final class LogFileWriter: @unchecked Sendable {
         var offset = 0
         while offset < data.count {
             if currentBytes >= maximumBytes {
-                rotate()
+                guard rotate() else { return }
             }
             let capacity = Int(maximumBytes - currentBytes)
             guard capacity > 0 else { return }
@@ -136,7 +134,7 @@ final class LogFileWriter: @unchecked Sendable {
             }
             if count == 0 {
                 if currentBytes > 0 {
-                    rotate()
+                    guard rotate() else { return }
                     continue
                 }
                 // A pathological byte limit smaller than one scalar: keep the
@@ -158,30 +156,78 @@ final class LogFileWriter: @unchecked Sendable {
         }
     }
 
-    private func rotate() {
+    private static let ownerAttribute = "com.iuxt.TaskTick.logOwner"
+
+    static func validDestination(_ url: URL) -> Bool {
+        var info = stat()
+        if lstat(url.path, &info) != 0 { return errno == ENOENT }
+        return (info.st_mode & S_IFMT) == S_IFREG && info.st_nlink == 1
+    }
+
+    // A custom path alone is never evidence of ownership. Mark files we
+    // actually create. Pre-existing files may be appended to, never cleared
+    // or rotated. A volume without extended attributes fails closed.
+    static func owns(_ url: URL, owner: UUID?) -> Bool {
+        guard validDestination(url), FileManager.default.fileExists(atPath: url.path) else { return false }
+        guard let owner else { return true }
+        var bytes = [UInt8](repeating: 0, count: 36)
+        let n = getxattr(url.path, ownerAttribute, &bytes, 36, 0, XATTR_NOFOLLOW)
+        return n == 36 && bytes.elementsEqual(owner.uuidString.utf8)
+    }
+
+    private static func openLog(_ url: URL, owner: UUID?, append: Bool, exclusive: Bool = false) -> FileHandle? {
+        guard validDestination(url) else { return nil }
+        let flags = O_WRONLY | O_NOFOLLOW | O_NONBLOCK | (append ? O_APPEND : 0)
+        var fd = open(url.path, flags | O_CREAT | O_EXCL, 0o600)
+        if fd >= 0, let owner {
+            _ = owner.uuidString.withCString { fsetxattr(fd, ownerAttribute, $0, 36, 0, 0) }
+        } else if fd < 0, errno == EEXIST, !exclusive {
+            // A service cannot take over another service's marked log.
+            if let owner, getxattr(url.path, ownerAttribute, nil, 0, 0, XATTR_NOFOLLOW) >= 0,
+               !owns(url, owner: owner) { return nil }
+            fd = open(url.path, flags)
+        }
+        guard fd >= 0 else { return nil }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              info.st_nlink == 1, append || ftruncate(fd, 0) == 0 else {
+            Darwin.close(fd)
+            return nil
+        }
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
+    static func removeFile(_ url: URL) throws {
+        guard owns(url, owner: nil) else {
+            if FileManager.default.fileExists(atPath: url.path) { throw CocoaError(.fileWriteNoPermission) }
+            return
+        }
+        if unlink(url.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    private func rotate() -> Bool {
         try? handle?.close()
         handle = nil
-        let fm = FileManager.default
-
+        guard Self.owns(fileURL, owner: customOwner) else { return false }
         if rotationCount > 0 {
             for index in stride(from: rotationCount, through: 1, by: -1) {
                 let destination = rotatedURL(index)
                 let source = index == 1 ? fileURL : rotatedURL(index - 1)
-                if fm.fileExists(atPath: destination.path) {
-                    try? fm.removeItem(at: destination)
-                }
-                if fm.fileExists(atPath: source.path) {
-                    try? fm.moveItem(at: source, to: destination)
-                }
+                guard FileManager.default.fileExists(atPath: source.path) else { continue }
+                guard Self.owns(source, owner: customOwner),
+                      Self.validDestination(destination),
+                      !FileManager.default.fileExists(atPath: destination.path)
+                        || Self.owns(destination, owner: customOwner),
+                      rename(source.path, destination.path) == 0 else { return false }
             }
-        } else {
-            try? fm.removeItem(at: fileURL)
+        } else if unlink(fileURL.path) != 0 {
+            return false
         }
-
-        guard fm.createFile(atPath: fileURL.path, contents: nil),
-              let newHandle = try? FileHandle(forWritingTo: fileURL) else { return }
+        guard let newHandle = Self.openLog(fileURL, owner: customOwner, append: false, exclusive: true)
+        else { return false }
         handle = newHandle
         currentBytes = 0
+        return true
     }
 
     private static func isUTF8Continuation(_ byte: UInt8) -> Bool {
@@ -204,8 +250,11 @@ final class LogFileWriter: @unchecked Sendable {
     /// Serializing with append/rotation also resets the current byte count.
     func clear(includingArchives: Bool = false) throws {
         try queue.sync {
+            if customOwner != nil && !Self.owns(fileURL, owner: customOwner) {
+                throw CocoaError(.fileWriteNoPermission)
+            }
             if includingArchives {
-                for url in Self.filesIncludingArchives(at: fileURL) where url != fileURL {
+                for url in Self.filesIncludingArchives(at: fileURL) where url != fileURL && Self.owns(url, owner: customOwner) {
                     try Self.truncate(url)
                 }
             }
@@ -224,7 +273,10 @@ final class LogFileWriter: @unchecked Sendable {
 
     static func truncate(_ url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
-        let handle = try FileHandle(forWritingTo: url)
+        guard owns(url, owner: nil) else { throw CocoaError(.fileWriteNoPermission) }
+        let fd = open(url.path, O_WRONLY | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
         try handle.truncate(atOffset: 0)
     }
@@ -341,25 +393,20 @@ final class LogFileWriter: @unchecked Sendable {
         rotationCount: Int = 0,
         executionFilePaths: [String] = []
     ) {
-        let url: URL?
-        if let path, !path.isEmpty {
-            url = URL(fileURLWithPath: NSString(string: path).expandingTildeInPath)
-        } else {
-            url = fileURL(for: taskName, taskId: taskId)
-        }
-        guard let url else { return }
         for path in executionFilePaths {
             let file = URL(fileURLWithPath: path)
-            try? FileManager.default.removeItem(at: file)
+            try? removeFile(file)
             removeEmptyDirectory(file.deletingLastPathComponent())
         }
         if let taskId, let directory = legacyExecutionDirectory(for: taskId) {
             removeEmptyDirectory(directory)
         }
-        try? FileManager.default.removeItem(at: url)
+        // Custom logs may be shared with other tasks or programs.
+        guard path?.isEmpty != false, let url = fileURL(for: taskName, taskId: taskId) else { return }
+        try? removeFile(url)
         if rotationCount > 0 {
             for index in 1...rotationCount {
-                try? FileManager.default.removeItem(at: URL(fileURLWithPath: url.path + ".\(index)"))
+                try? removeFile(URL(fileURLWithPath: url.path + ".\(index)"))
             }
         }
     }

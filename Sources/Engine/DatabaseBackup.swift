@@ -72,8 +72,12 @@ final class DatabaseBackup: ObservableObject {
 
     // MARK: - Lifecycle
 
-    /// `storeURL` is no longer used (kept for API compat with the old call site).
+    private var activeStore: URL?
+    private var storeName: String {
+        activeStore?.lastPathComponent ?? (BundleContext.isDev ? "tasktick-dev.store" : "default.store")
+    }
     func configure(storeURL: URL, modelContext: ModelContext? = nil) {
+        activeStore = storeURL
         self.modelContext = modelContext
     }
 
@@ -167,12 +171,8 @@ final class DatabaseBackup: ObservableObject {
             }
         }
 
-        let exportedTasks = tasks.map(TaskExporter.makeExported)
-
-        // Dedup: if user content hasn't changed since the last successful backup,
-        // skip the write. ExportedTask deliberately excludes runtime fields
-        // (lastRunAt / executionCount / nextRunAt — see TaskExporter.makeExported)
-        // so the hash only flips when the user actually edits something.
+        // Remaining runs are part of the schedule for count-limited tasks.
+        let exportedTasks = tasks.map(TaskExporter.makeBackupTask)
         let currentHash = Self.computeContentHash(tasks: exportedTasks)
         if let currentHash,
            let latest = listBackups().first,
@@ -224,7 +224,8 @@ final class DatabaseBackup: ObservableObject {
             // so a crash mid-write never leaves a half-written .tasktickbackup behind.
             try data.write(to: fileURL, options: .atomic)
             Self.logger.info("Backup written to \(fileURL.path) (\(exportedTasks.count) tasks)")
-            pruneOldBackups(in: backupDir)
+            Self.pruneOldBackups(in: backupDir, keeping: maxBackups, legacyStoreName: storeName,
+                                 activeStore: activeStore, protecting: fileURL)
             lastBackupDate = Date()
             lastSkipReason = nil
             lastBackupWasDedup = false
@@ -250,6 +251,7 @@ final class DatabaseBackup: ObservableObject {
     @discardableResult
     func restore(from entry: BackupEntry) async -> RestoreResult {
         guard !isRestoring else { return .failed(message: "A restore is already in progress.") }
+        guard validated(entry) else { return .failed(message: "Backup changed or is no longer available.") }
         let payload: BackupPayload?
         switch entry.format {
         case .json:
@@ -344,7 +346,10 @@ final class DatabaseBackup: ObservableObject {
     /// Background-actor implementation. Runs entirely off the main queue using a
     /// dedicated ModelContext bound to the shared container. SwiftData merges the
     /// committed changes back into the main context via the container.
-    nonisolated private static func applyPayloadOnBackground(_ payload: BackupPayload, in context: ModelContext) -> RestoreResult {
+    nonisolated static func applyPayloadOnBackground(
+        _ payload: BackupPayload, in context: ModelContext,
+        commit: (ModelContext) throws -> Void = { try $0.save() }
+    ) -> RestoreResult {
         let existingTasks: [ScheduledTask]
         do {
             existingTasks = try context.fetch(FetchDescriptor<ScheduledTask>())
@@ -352,10 +357,11 @@ final class DatabaseBackup: ObservableObject {
             return .failed(message: "Failed to read existing tasks: \(error.localizedDescription)")
         }
 
+        let oldFiles = existingTasks.flatMap { $0.executionLogs.compactMap(\.outputFilePath) }
         // Insert new first, then delete old. If save fails the rollback leaves the
         // original data intact (vs. delete-then-insert which would wipe everything).
         for item in payload.tasks {
-            let task = TaskExporter.makeTask(from: item)
+            let task = TaskExporter.restoreTask(from: item)
             context.insert(task)
         }
         for task in existingTasks {
@@ -363,12 +369,17 @@ final class DatabaseBackup: ObservableObject {
         }
 
         do {
-            try context.save()
+            try commit(context)
         } catch {
             context.rollback()
             return .failed(message: "Save failed: \(error.localizedDescription)")
         }
 
+        for path in oldFiles {
+            let file = URL(fileURLWithPath: path)
+            try? LogFileWriter.removeFile(file)
+            LogFileWriter.removeEmptyDirectory(file.deletingLastPathComponent())
+        }
         return .success(taskCount: payload.tasks.count)
     }
 
@@ -404,90 +415,73 @@ final class DatabaseBackup: ObservableObject {
     }
 
     func listBackups() -> [BackupEntry] {
-        let fm = FileManager.default
-        let backupDir = URL(fileURLWithPath: customDirectory)
-        guard let contents = try? fm.contentsOfDirectory(
-            at: backupDir,
-            includingPropertiesForKeys: [.creationDateKey, .totalFileAllocatedSizeKey]
-        ) else { return [] }
+        Self.entries(in: URL(fileURLWithPath: customDirectory), legacyStoreName: storeName,
+                     activeStore: activeStore)
+    }
 
-        var entries: [BackupEntry] = []
-        for url in contents {
-            if url.pathExtension == Self.fileExtension {
-                if let entry = makeJSONEntry(at: url) {
-                    entries.append(entry)
-                }
-            } else if url.hasDirectoryPath {
-                if let entry = makeLegacyEntry(at: url) {
-                    entries.append(entry)
-                }
-            }
-        }
-
-        // Newest first. JSON filenames sort lexically (ISO timestamps); legacy dirs
-        // share the same naming scheme so a single sort handles both.
-        return entries.sorted { $0.name > $1.name }
+    private func validated(_ entry: BackupEntry) -> Bool {
+        let root = URL(fileURLWithPath: customDirectory).resolvingSymlinksInPath()
+        guard entry.url.deletingLastPathComponent().resolvingSymlinksInPath().path == root.path,
+              let current = Self.checkedEntry(entry.url, storeName: storeName, activeStore: activeStore)
+        else { return false }
+        return current.format == entry.format && current.date == entry.date && current.sizeBytes == entry.sizeBytes
     }
 
     func deleteBackup(_ entry: BackupEntry) {
-        try? FileManager.default.removeItem(at: entry.url)
+        guard validated(entry) else { return }
+        Self.remove(entry, storeName: storeName, activeStore: activeStore)
         objectWillChange.send()
     }
 
-    // MARK: - Private helpers
-
-    private func makeJSONEntry(at url: URL) -> BackupEntry? {
-        let fm = FileManager.default
-        let attrs = try? fm.attributesOfItem(atPath: url.path)
-        let size = (attrs?[.size] as? Int) ?? 0
-
-        // Try reading the meta. If the file is corrupt or partial, still surface it
-        // so the user can delete it from the UI.
-        let payload = try? Self.readPayload(at: url)
-        let date = payload?.exportDate ?? Self.parseDate(fromName: url.deletingPathExtension().lastPathComponent)
-                   ?? (attrs?[.creationDate] as? Date) ?? Date.distantPast
-
-        return BackupEntry(
-            id: url.lastPathComponent,
-            name: url.deletingPathExtension().lastPathComponent,
-            date: date,
-            sizeBytes: size,
-            url: url,
-            format: .json,
-            taskCount: payload?.taskCount
-        )
+    static func entries(in root: URL, legacyStoreName: String, activeStore: URL? = nil) -> [BackupEntry] {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        return urls.compactMap { checkedEntry($0, storeName: legacyStoreName, activeStore: activeStore) }
+            .sorted { $0.date == $1.date ? $0.name > $1.name : $0.date > $1.date }
     }
 
-    private func makeLegacyEntry(at url: URL) -> BackupEntry? {
+    private static func checkedEntry(_ url: URL, storeName: String, activeStore: URL?) -> BackupEntry? {
         let fm = FileManager.default
-        let storeURL = TaskTickApp._storeURL
-        let baseName = storeURL.lastPathComponent
-        let backupStore = url.appendingPathComponent(baseName)
-        guard fm.fileExists(atPath: backupStore.path) else { return nil }
-
-        var totalSize = 0
-        if let files = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil) {
-            for file in files {
-                if let s = try? fm.attributesOfItem(atPath: file.path)[.size] as? Int {
-                    totalSize += s
-                }
-            }
+        guard let attrs = try? fm.attributesOfItem(atPath: url.path),
+              let type = attrs[.type] as? FileAttributeType else { return nil }
+        if type == .typeRegular, url.pathExtension == fileExtension,
+           let payload = try? readPayload(at: url) {
+            return BackupEntry(id: url.lastPathComponent, name: url.deletingPathExtension().lastPathComponent,
+                               date: payload.exportDate, sizeBytes: attrs[.size] as? Int ?? 0,
+                               url: url, format: .json, taskCount: payload.taskCount)
         }
-
         let name = url.lastPathComponent
-        let date = Self.parseDate(fromName: name)
-            ?? (try? fm.attributesOfItem(atPath: url.path))?[.creationDate] as? Date
-            ?? Date.distantPast
+        let allowed = [storeName, storeName + "-wal", storeName + "-shm"]
+        guard type == .typeDirectory, let date = parseDate(fromName: name),
+              timestampFormatter.string(from: date).replacingOccurrences(of: ":", with: "-") == name,
+              url.appendingPathComponent(storeName).resolvingSymlinksInPath().path != activeStore?.resolvingSymlinksInPath().path,
+              let files = try? fm.contentsOfDirectory(atPath: url.path), files.contains(storeName),
+              files.allSatisfy(allowed.contains) else { return nil }
+        var size = 0
+        for file in files {
+            let path = url.appendingPathComponent(file).path
+            guard let info = try? fm.attributesOfItem(atPath: path),
+                  info[.type] as? FileAttributeType == .typeRegular,
+                  info[.referenceCount] as? Int == 1 else { return nil }
+            size += info[.size] as? Int ?? 0
+        }
+        return BackupEntry(id: name, name: name, date: date, sizeBytes: size, url: url,
+                           format: .legacy, taskCount: nil)
+    }
 
-        return BackupEntry(
-            id: name,
-            name: name,
-            date: date,
-            sizeBytes: totalSize,
-            url: url,
-            format: .legacy,
-            taskCount: nil
-        )
+    static func remove(_ entry: BackupEntry, storeName: String, activeStore: URL?) {
+        guard let checked = checkedEntry(entry.url, storeName: storeName, activeStore: activeStore),
+              checked.format == entry.format, checked.date == entry.date, checked.sizeBytes == entry.sizeBytes
+        else { return }
+        do {
+            if entry.format == .json {
+                try LogFileWriter.removeFile(entry.url)
+            } else {
+                for suffix in ["-wal", "-shm", ""] {
+                    try LogFileWriter.removeFile(entry.url.appendingPathComponent(storeName + suffix))
+                }
+                LogFileWriter.removeEmptyDirectory(entry.url)
+            }
+        } catch { logger.error("Cannot remove backup: \(error.localizedDescription)") }
     }
 
     private static func parseDate(fromName name: String) -> Date? {
@@ -531,38 +525,23 @@ final class DatabaseBackup: ObservableObject {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let payload = try decoder.decode(BackupPayload.self, from: data)
-        guard payload.format == BackupPayload.currentFormat,
+        let owners = payload.tasks.compactMap(\.serviceLogOwner)
+        guard Set(owners).count == owners.count,
+              payload.format == BackupPayload.currentFormat,
               payload.taskCount == payload.tasks.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return payload
     }
 
-    private func pruneOldBackups(in backupDir: URL) {
-        Self.pruneOldBackups(in: backupDir, keeping: maxBackups,
-            legacyStoreName: TaskTickApp._storeURL.lastPathComponent)
-    }
-
-    /// Only known JSON snapshots and valid legacy store directories belong to
-    /// TaskTick. In particular, never recurse into arbitrary user folders.
-    static func pruneOldBackups(in directory: URL, keeping count: Int, legacyStoreName: String) {
-        let fm = FileManager.default
-        guard let entries = try? fm.contentsOfDirectory(at: directory,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else { return }
-        let backups = entries.filter { url in
-            guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                  values.isSymbolicLink != true else { return false }
-            if values.isDirectory == true {
-                guard Self.parseDate(fromName: url.lastPathComponent) != nil else { return false }
-                let store = url.appendingPathComponent(legacyStoreName)
-                let info = try? store.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-                return info?.isRegularFile == true && info?.isSymbolicLink != true
-            }
-            return url.pathExtension == Self.fileExtension && (try? Self.readPayload(at: url)) != nil
-        }.sorted { $0.lastPathComponent > $1.lastPathComponent }
-        for old in backups.dropFirst(max(1, count)) {
-            do { try fm.removeItem(at: old) }
-            catch { Self.logger.error("Cannot prune backup: \(error.localizedDescription)") }
+    static func pruneOldBackups(in directory: URL, keeping count: Int, legacyStoreName: String,
+                                activeStore: URL? = nil, protecting: URL? = nil) {
+        let backups = entries(in: directory, legacyStoreName: legacyStoreName, activeStore: activeStore)
+        let protectedPath = protecting?.resolvingSymlinksInPath().path
+        let others = backups.filter { $0.url.resolvingSymlinksInPath().path != protectedPath }
+        let slots = max(1, count) - (backups.count - others.count)
+        for old in others.dropFirst(slots) {
+            remove(old, storeName: legacyStoreName, activeStore: activeStore)
         }
     }
 

@@ -108,16 +108,13 @@ enum ScriptValidator {
             process.arguments = ScriptExecutor.shellArguments(for: uiShell, command: command)
         }
 
-        let inputPipe = Pipe()
         let errorPipe = Pipe()
-        process.standardInput = inputPipe
         process.standardError = errorPipe
         process.standardOutput = FileHandle.nullDevice
 
         do {
+            process.standardInput = try ProcessInput.file(stdin)
             try process.run()
-            inputPipe.fileHandleForWriting.write(Data(stdin.utf8))
-            inputPipe.fileHandleForWriting.closeFile()
             // Read before waiting: a checker that writes more than the pipe buffer
             // would otherwise block forever on a full pipe while we wait for it.
             let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()

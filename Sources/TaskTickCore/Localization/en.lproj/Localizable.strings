@@ -528,3 +528,9 @@
 "clear_logs.failed.title" = "Could Not Clear Logs";
 "clear_logs.failed.message" = "Could not clear the log files: %@";
 "task.detail.log_directory" = "Log Folder";
+
+"crontab.read_failed" = "Could not read crontab. Check permissions and reopen this window.";
+"crontab.comment.failed" = "Tasks were imported, but crontab could not be updated. Check the current entries to avoid duplicate runs.";
+"service.log.invalid" = "Choose a regular log file or enter a new file path.";
+"editor.deleted" = "This task was deleted. Save the draft as a new task?";
+"editor.save_new" = "Save as New Task";

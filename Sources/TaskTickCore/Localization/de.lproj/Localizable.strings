@@ -524,3 +524,12 @@
 "common.no" = "No";
 
 "time.just_now" = "gerade eben";
+
+"crontab.read_failed" = "crontab konnte nicht gelesen werden. Prüfe die Berechtigungen und öffne das Fenster erneut.";
+"crontab.comment.failed" = "Aufgaben importiert, aber crontab konnte nicht aktualisiert werden. Prüfe die Einträge, um doppelte Ausführungen zu vermeiden.";
+"service.log.invalid" = "Wähle eine reguläre Protokolldatei oder gib einen neuen Dateipfad ein.";
+"editor.deleted" = "Diese Aufgabe wurde gelöscht. Entwurf als neue Aufgabe sichern?";
+"editor.save_new" = "Als neue Aufgabe sichern";
+"task.detail.log_directory" = "Protokollordner";
+"clear_logs.failed.title" = "Protokolle konnten nicht geleert werden";
+"clear_logs.failed.message" = "Protokolldateien konnten nicht geleert werden: %@";

@@ -299,7 +299,7 @@ struct TaskLogFileTests {
         let container = try memoryContainer()
         let context = container.mainContext
         let task = makeTask(script: """
-        printf 'before\\n'
+        printf 'before\\n@tasktick:notify stale'
         printf 'error-before\\n' >&2
         while [ ! -f \(ScriptExecutor.singleQuoted(release.path)) ]; do /bin/sleep 0.05; done
         printf 'after\\n'
@@ -336,7 +336,10 @@ struct TaskLogFileTests {
             if isService {
                 for suffix in [".1", ".7"] {
                     let archive = URL(fileURLWithPath: url.path + suffix)
-                    try Data("archived".utf8).write(to: archive)
+                    let archiveWriter = try #require(LogFileWriter(taskName: task.name, taskId: task.id,
+                                                                   path: archive.path, append: true))
+                    archiveWriter.append(Data("archived".utf8))
+                    archiveWriter.close()
                     archives.append(archive)
                 }
             }

@@ -13,7 +13,7 @@ enum StoreRecovery {
             let configuration = ModelConfiguration(schema: schema, url: source)
             let container = try ModelContainer(for: schema, configurations: [configuration])
             let context = ModelContext(container)
-            for item in tasks { context.insert(TaskExporter.makeTask(from: item)) }
+            for item in tasks { context.insert(TaskExporter.restoreTask(from: item)) }
             try context.save()
             let ready = staging.appendingPathComponent("ready.store")
             try snapshot(from: source, to: ready)

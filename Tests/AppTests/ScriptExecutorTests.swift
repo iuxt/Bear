@@ -77,11 +77,14 @@ struct ScriptExecutorTests {
         )
         let context = container.mainContext
         let executor = ScriptExecutor()
+        let gate = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { executor.cancelAll(); try? FileManager.default.removeItem(at: gate) }
         var jobs: [Task<Void, Never>] = []
         for index in 0..<9 {
             let task = ScheduledTask(
-                name: "bounded-\(index)", scriptBody: "sleep 0.7", shell: "/bin/sh",
-                timeoutSeconds: 5, notifyOnSuccess: false, notifyOnFailure: false
+                name: "bounded-\(index)",
+                scriptBody: "while [ ! -f \(ScriptExecutor.singleQuoted(gate.path)) ]; do /bin/sleep 0.05; done",
+                shell: "/bin/sh", timeoutSeconds: 12, notifyOnSuccess: false, notifyOnFailure: false
             )
             context.insert(task)
             jobs.append(Task { @MainActor in
@@ -89,10 +92,18 @@ struct ScriptExecutorTests {
             })
         }
 
-        let started = Date()
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(Date().timeIntervalSince(started) < 0.5)
+        // MainActor must be able to release all eight workers while the ninth
+        // waits. A blocked actor would reach the process timeout first.
+        let deadline = Date().addingTimeInterval(9)
+        while executor.runningProcesses.count < 8, Date() < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(executor.runningProcesses.count == 8)
+        #expect(try context.fetchCount(FetchDescriptor<ExecutionLog>()) == 9)
+        try Data().write(to: gate)
         for job in jobs { await job.value }
+        let logs = try context.fetch(FetchDescriptor<ExecutionLog>())
+        #expect(logs.count == 9 && logs.allSatisfy { $0.status == .success })
     }
 
     @Test("User cancellation is recorded separately from timeout")

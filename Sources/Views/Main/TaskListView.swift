@@ -247,7 +247,7 @@ struct TaskListView: View {
         }
     }
 
-    private func duplicateTask(_ task: ScheduledTask) {
+    static func duplicate(_ task: ScheduledTask) -> ScheduledTask {
         let copy = ScheduledTask(
             name: L10n.tr("task.duplicate.name", task.name),
             scriptBody: task.scriptBody,
@@ -257,7 +257,7 @@ struct TaskListView: View {
             endRepeatType: task.endRepeatType,
             endRepeatDate: task.endRepeatDate,
             endRepeatCount: task.endRepeatCount,
-            isEnabled: false,
+            isEnabled: task.isBackgroundService,
             workingDirectory: task.workingDirectory,
             timeoutSeconds: task.timeoutSeconds,
             notifyOnSuccess: task.notifyOnSuccess,
@@ -287,7 +287,7 @@ struct TaskListView: View {
         copy.ignoreExitCode = task.ignoreExitCode
         copy.isManualOnly = task.isManualOnly
         copy.isBackgroundService = task.isBackgroundService
-        copy.serviceAutoStart = task.serviceAutoStart
+        copy.serviceAutoStart = !task.isBackgroundService && task.serviceAutoStart
         copy.serviceRestartPolicyRaw = task.serviceRestartPolicyRaw
         copy.serviceRestartDelaySeconds = task.serviceRestartDelaySeconds
         copy.serviceLogEnabled = task.serviceLogEnabled
@@ -295,6 +295,11 @@ struct TaskListView: View {
         copy.serviceLogPath = nil
         copy.serviceLogMaxSizeMB = task.serviceLogMaxSizeMB
         copy.serviceLogRotationCount = task.serviceLogRotationCount
+        return copy
+    }
+
+    private func duplicateTask(_ task: ScheduledTask) {
+        let copy = Self.duplicate(task)
         modelContext.insert(copy)
         do {
             try modelContext.save()

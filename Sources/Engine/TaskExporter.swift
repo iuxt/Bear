@@ -9,6 +9,9 @@ import TaskTickCore
 struct TaskExporter {
 
     struct ExportedTask: Codable {
+        // Backup-only metadata. A restored service must still own its custom log.
+        var executionCount: Int? = nil
+        var serviceLogOwner: UUID? = nil
         let name: String
         let scriptBody: String
         let scriptFilePath: String?
@@ -216,6 +219,21 @@ struct TaskExporter {
         )
     }
 
+    nonisolated static func makeBackupTask(_ task: ScheduledTask) -> ExportedTask {
+        var item = makeExported(task)
+        if task.endRepeatType == .afterCount { item.executionCount = task.executionCount }
+        if task.isBackgroundService, task.serviceLogPath?.isEmpty == false {
+            item.serviceLogOwner = task.id
+        }
+        return item
+    }
+
+    nonisolated static func restoreTask(from item: ExportedTask) -> ScheduledTask {
+        let task = makeTask(from: item)
+        if task.isBackgroundService, let owner = item.serviceLogOwner { task.id = owner }
+        return task
+    }
+
     /// Materialize an `ExportedTask` back into a `ScheduledTask`. The task is NOT inserted
     /// into a context — caller decides where it lives. `nextRunAt` is left nil so the
     /// scheduler recomputes it on insertion (preserves the restored `scheduledDate`).
@@ -289,6 +307,7 @@ struct TaskExporter {
             task.createdAt = v
             task.updatedAt = v
         }
+        if task.endRepeatType == .afterCount { task.executionCount = max(0, item.executionCount ?? 0) }
         return task
     }
 }

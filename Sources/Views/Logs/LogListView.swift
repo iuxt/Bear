@@ -3,33 +3,41 @@ import SwiftData
 import TaskTickCore
 
 struct LogListView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var logs: [ExecutionLog]
-    @State private var selection: Set<ExecutionLog> = []
     @State private var statusFilter: ExecutionStatus?
-    @State private var logsToDelete: [ExecutionLog] = []
-    @State private var showingDeleteAlert = false
 
-    /// Keep the global history window bounded even inside the configured
-    /// retention period. Individual task history remains available from its
-    /// detail view; this screen is the recent cross-task activity feed.
-    init() {
+    var body: some View {
+        GlobalHistory(statusFilter: $statusFilter)
+            .id(statusFilter)
+    }
+
+    nonisolated static func descriptor(status: ExecutionStatus?, limited: Bool) -> FetchDescriptor<ExecutionLog> {
         var descriptor = FetchDescriptor<ExecutionLog>(
             predicate: #Predicate { $0.task?.isBackgroundService != true },
             sortBy: [SortDescriptor(\ExecutionLog.startedAt, order: .reverse)]
         )
-        descriptor.fetchLimit = 2_000
-        _logs = Query(descriptor)
+        if let raw = status?.rawValue {
+            descriptor.predicate = #Predicate { $0.task?.isBackgroundService != true && $0.statusRaw == raw }
+        }
+        if limited { descriptor.fetchLimit = 2_000 }
+        return descriptor
+    }
+}
+
+private struct GlobalHistory: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query private var logs: [ExecutionLog]
+    @Binding var statusFilter: ExecutionStatus?
+    @State private var selection: Set<ExecutionLog> = []
+    @State private var logsToDelete: [ExecutionLog] = []
+    @State private var showingDeleteAlert = false
+
+    init(statusFilter: Binding<ExecutionStatus?>) {
+        _statusFilter = statusFilter
+        _logs = Query(LogListView.descriptor(status: statusFilter.wrappedValue, limited: true))
     }
 
     var filteredLogs: [ExecutionLog] {
-        // Deleted models linger in `@Query` results until the context saves;
-        // reading their properties would trap, so drop them up front.
-        let live = logs.filter { $0.modelContext != nil }
-        if let filter = statusFilter {
-            return live.filter { $0.status == filter }
-        }
-        return live
+        logs.filter { $0.modelContext != nil }
     }
 
     /// The single log driving the detail pane. Multi-select is for bulk
@@ -86,6 +94,7 @@ struct LogListView: View {
                                         logsToDelete = targets
                                         showingDeleteAlert = true
                                     }
+                                    .disabled(targets.isEmpty)
                                 }
                         }
                     }
@@ -119,7 +128,10 @@ struct LogListView: View {
                         }
                     },
                     onExportAll: {
-                        LogExporter.exportLogs(filteredLogs, nameHint: "TaskTick")
+                        LogExporter.exportHistory(
+                            LogListView.descriptor(status: statusFilter, limited: false),
+                            in: modelContext
+                        )
                     }
                 )
                 .help(L10n.tr("log.export"))
@@ -146,7 +158,7 @@ struct LogListView: View {
     /// selection; right-clicking outside it acts on just that row.
     private func deleteTargets(rightClicked log: ExecutionLog) -> [ExecutionLog] {
         let picked = liveSelection
-        return picked.contains(log) ? picked : [log]
+        return (picked.contains(log) ? picked : [log]).filter { $0.status != .running }
     }
 
     private func deleteMenuTitle(count: Int) -> String {

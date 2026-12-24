@@ -132,7 +132,6 @@ struct TaskTickApp: App {
         // Editor window
         Window(EditorState.shared.taskToEdit != nil ? L10n.tr("editor.title.edit") : L10n.tr("editor.title.new"), id: "editor") {
             TaskEditorView()
-                .localized()
         }
         .modelContainer(sharedModelContainer)
         .defaultSize(width: 720, height: 560)

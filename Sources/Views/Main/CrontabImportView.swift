@@ -7,7 +7,9 @@ struct CrontabImportView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var entries: [CrontabImporter.CrontabEntry] = []
-    @State private var selectedEntries: Set<String> = []
+    @State private var selectedEntries: Set<Int> = []
+    @State private var readFailed = false
+    @State private var writing = false
     @State private var isLoading = true
     @State private var importCompleted = false
     @State private var importedCount = 0
@@ -39,9 +41,9 @@ struct CrontabImportView: View {
             } else if entries.isEmpty {
                 Spacer()
                 ContentUnavailableView(
-                    L10n.tr("crontab.import.empty"),
+                    L10n.tr(readFailed ? "error.import_failed.title" : "crontab.import.empty"),
                     systemImage: "tray",
-                    description: Text(L10n.tr("crontab.import.empty_description"))
+                    description: Text(L10n.tr(readFailed ? "crontab.read_failed" : "crontab.import.empty_description"))
                 )
                 Spacer()
             } else if importCompleted {
@@ -56,7 +58,7 @@ struct CrontabImportView: View {
                 Spacer()
             } else {
                 // Entry list
-                List(entries, id: \.originalLine, selection: $selectedEntries) { entry in
+                List(entries, id: \.lineIndex, selection: $selectedEntries) { entry in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry.command)
                             .font(.system(.body, design: .monospaced))
@@ -64,13 +66,14 @@ struct CrontabImportView: View {
                         HStack(spacing: 8) {
                             Image(systemName: "clock")
                                 .font(.caption2)
+                            Text("#\(entry.lineIndex + 1)")
                             Text(entry.cronExpression)
                                 .font(.system(.caption, design: .monospaced))
                         }
                         .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 2)
-                    .tag(entry.originalLine)
+                    .tag(entry.lineIndex)
                 }
             }
 
@@ -85,7 +88,7 @@ struct CrontabImportView: View {
                     Spacer()
                     if !entries.isEmpty {
                         Button(L10n.tr("crontab.import.select_all")) {
-                            selectedEntries = Set(entries.map(\.originalLine))
+                            selectedEntries = Set(entries.map(\.lineIndex))
                         }
                         .pointerCursor()
 
@@ -99,6 +102,7 @@ struct CrontabImportView: View {
                 } else {
                     Spacer()
                     Button(L10n.tr("crontab.import.done")) { dismiss() }
+                        .disabled(writing)
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                         .pointerCursor()
@@ -111,8 +115,15 @@ struct CrontabImportView: View {
         .alert(L10n.tr("crontab.comment.title"), isPresented: $showingCommentConfirm) {
             Button(L10n.tr("crontab.comment.yes"), role: .destructive) {
                 let entries = importedEntries
+                writing = true
                 Task {
-                    _ = await CrontabImporter.commentOutEntries(entries)
+                    defer { writing = false }
+                    if !(await CrontabImporter.commentOutEntries(entries)) {
+                        let alert = NSAlert()
+                        alert.messageText = L10n.tr("crontab.comment.failed")
+                        alert.alertStyle = .warning
+                        alert.runModal()
+                    }
                 }
             }
             Button(L10n.tr("crontab.comment.no"), role: .cancel) {}
@@ -124,15 +135,16 @@ struct CrontabImportView: View {
     private func loadCrontab() {
         isLoading = true
         Task {
-            let loaded = await CrontabImporter.readCrontab()
-            entries = loaded
-            selectedEntries = Set(loaded.map(\.originalLine))
+            let loaded = try? await CrontabImporter.readCrontab()
+            readFailed = loaded == nil
+            entries = loaded ?? []
+            selectedEntries = Set(entries.map(\.lineIndex))
             isLoading = false
         }
     }
 
     private func performImport() {
-        let selected = entries.filter { selectedEntries.contains($0.originalLine) }
+        let selected = entries.filter { selectedEntries.contains($0.lineIndex) }
         do {
             importedCount = try CrontabImporter.importEntries(selected, into: modelContext)
         } catch {

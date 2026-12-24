@@ -42,6 +42,7 @@ struct LogDeletionTests {
 
         let logs = (0..<count).map { _ -> ExecutionLog in
             let log = ExecutionLog()
+            log.status = .success
             ctx.insert(log)
             return log
         }

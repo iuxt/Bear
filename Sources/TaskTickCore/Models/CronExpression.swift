@@ -94,8 +94,9 @@ public struct CronExpression: Sendable {
         }
 
         if value.contains(",") {
-            let entries = try value.split(separator: ",").map { part in
-                try parseEntry(String(part), wholeValue: value, name: name, range: range)
+            let entries = try value.split(separator: ",", omittingEmptySubsequences: false).map { part in
+                guard !part.isEmpty else { throw ParseError.invalidField(name, value) }
+                return try parseEntry(String(part), wholeValue: value, name: name, range: range)
             }
             return .list(entries)
         }
@@ -202,24 +203,24 @@ public struct CronExpression: Sendable {
 
         let firstCandidate = currentMinute.end
 
-        // Search up to 4 years ahead
-        guard let limit = calendar.date(byAdding: .year, value: 4, to: date) else { return nil }
+        // Include the next leap day even across a non-leap century.
+        guard let limit = calendar.date(byAdding: .year, value: 8, to: date) else { return nil }
 
         // Rejecting a syntactically valid but impossible expression (for example
         // February 31) used to scan every minute for four years: ~2.1 million
         // Calendar operations on the main actor. Walk civil days first, and only
         // inspect minutes on a day whose month/day fields can actually match.
-        // This bounds the impossible-date path to ~1,461 cheap iterations while
+        // This bounds the impossible-date path to ~2,922 cheap iterations while
         // preserving Calendar's DST handling inside candidate days.
         var day = calendar.startOfDay(for: firstCandidate)
-        while day < limit {
+        while day <= limit {
             let dayComps = calendar.dateComponents([.day, .month, .weekday], from: day)
             guard let d = dayComps.day, let mo = dayComps.month,
                   let wd = dayComps.weekday else { return nil }
 
             if dayLevelMatches(d: d, mo: mo, cronWeekday: wd - 1) {
                 var candidate = max(firstCandidate, day)
-                while calendar.isDate(candidate, inSameDayAs: day), candidate < limit {
+                while calendar.isDate(candidate, inSameDayAs: day), candidate <= limit {
                     let time = calendar.dateComponents([.minute, .hour], from: candidate)
                     guard let m = time.minute, let h = time.hour else { return nil }
                     if matches(field: hour, value: h), matches(field: minute, value: m) {

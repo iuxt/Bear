@@ -17,6 +17,9 @@ enum ScriptSource: String, CaseIterable {
 
 struct TaskEditorView: View {
     @Environment(\.modelContext) private var modelContext
+    @ObservedObject private var language = LanguageManager.shared
+    @State private var editingID: UUID?
+    @State private var loadedCount = 0
     @ObservedObject private var editorState = EditorState.shared
 
     var task: ScheduledTask? { editorState.taskToEdit }
@@ -144,12 +147,15 @@ struct TaskEditorView: View {
                 case .repeats(let type):
                     useCron = false
                     repeatType = type
+                    if type == .custom { showingCustomRepeat = true }
                 }
             }
         )
     }
 
     var body: some View {
+        // Redraw translated labels without replacing the draft's view identity.
+        let _ = language.revision
         TabView(selection: $selectedTab) {
             basicTab
                 .tabItem { Label(L10n.tr("editor.tab.basic"), systemImage: "square.and.pencil") }
@@ -389,11 +395,6 @@ struct TaskEditorView: View {
                 } label: {
                     Label(L10n.tr("schedule.repeat"), systemImage: "repeat")
                 }
-                .onChange(of: repeatType) { _, newValue in
-                    if newValue == .custom {
-                        showingCustomRepeat = true
-                    }
-                }
 
                 if useCron {
                     CronEditorView(expression: $cronExpression, timeZoneID: timeZoneID)
@@ -582,7 +583,15 @@ struct TaskEditorView: View {
     private var scriptSettingsTab: some View {
         Form {
             Section(L10n.tr("editor.section.script")) {
-                Picker(L10n.tr("editor.shell"), selection: $shell) {
+                Picker(L10n.tr("editor.shell"), selection: Binding(
+                    get: { shell },
+                    set: { newShell in
+                        if scriptSource == .inline {
+                            scriptBody = Self.switchShell(scriptBody, from: shell, to: newShell)
+                        }
+                        shell = newShell
+                    }
+                )) {
                     ForEach(AvailableShells.load(including: shell), id: \.self) { s in
                         Text(s).tag(s)
                     }
@@ -746,21 +755,17 @@ struct TaskEditorView: View {
             }
         }
         .formStyle(.grouped)
-        .onChange(of: shell) { _, newShell in
-            if scriptSource == .inline {
-                let newShebang = "#!\(newShell)"
-                if scriptBody.hasPrefix("#!") {
-                    // Replace existing shebang line
-                    if let firstNewline = scriptBody.firstIndex(of: "\n") {
-                        scriptBody = newShebang + scriptBody[firstNewline...]
-                    } else {
-                        scriptBody = newShebang + "\n"
-                    }
-                } else if scriptBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    scriptBody = newShebang + "\n"
-                }
-            }
-        }
+    }
+
+    static func switchShell(_ body: String, from old: String, to new: String) -> String {
+        guard body.isEmpty || body == "#!\(old)\n" else { return body }
+        return "#!\(new)\n"
+    }
+
+    static func defaults(_ preferences: UserDefaults = .standard, service: Bool) -> (shell: String, timeout: Int) {
+        let shell = preferences.string(forKey: "defaultShell") ?? "/bin/zsh"
+        let timeout = preferences.object(forKey: "defaultTimeout") as? Int ?? 300
+        return (shell, service ? -1 : timeout)
     }
 
     // MARK: - Script Validation
@@ -880,7 +885,7 @@ struct TaskEditorView: View {
     }
 
     private func previewNextRun() -> Date? {
-        scheduleConfiguration.nextRun(taskID: task?.id ?? newTaskID, executionCount: task?.executionCount ?? 0)
+        scheduleConfiguration.nextRun(taskID: editingID ?? newTaskID, executionCount: loadedCount)
     }
 
     /// Cleans up a hand-entered path so the common paste shapes just work:
@@ -936,6 +941,8 @@ struct TaskEditorView: View {
         guard trigger != loadedTrigger else { return }
         loadedTrigger = trigger
         newTaskID = UUID()
+        editingID = task?.id
+        loadedCount = task?.executionCount ?? 0
 
         // Reset to defaults for new task
         name = ""
@@ -963,14 +970,15 @@ struct TaskEditorView: View {
         cronExpression = "*/5 * * * *"
         jitterSeconds = 0
         timeZoneID = nil
-        shell = "/bin/zsh"
-        scriptBody = "#!/bin/zsh\n"
+        let defaults = Self.defaults(service: isBackgroundService)
+        shell = defaults.shell
+        scriptBody = "#!\(shell)\n"
         scriptSource = .inline
         scriptFilePath = ""
         preRunCommand = ""
         preRunEnabled = false
         workingDirectory = ""
-        timeoutSeconds = isBackgroundService ? -1 : 300
+        timeoutSeconds = defaults.timeout
         runMissedExecution = false
         runOnLaunch = false
         notifyOnSuccess = true
@@ -1029,6 +1037,14 @@ struct TaskEditorView: View {
             cronExpression = expr
         }
 
+        if let legacy = TaskScheduleConfiguration.legacyInterval(task) {
+            hasDate = legacy.hasDate
+            hasTime = legacy.hasTime
+            repeatType = legacy.repeatType
+            customIntervalValue = legacy.customIntervalValue
+            customIntervalUnit = legacy.customIntervalUnit
+        }
+
         if let date = task.scheduledDate {
             scheduledDate = date
         }
@@ -1055,14 +1071,38 @@ struct TaskEditorView: View {
     }
 
     private func save() {
+        let normalizedServiceLogPath = Self.normalizePath(serviceLogPath)
+        if isBackgroundService, !normalizedServiceLogPath.isEmpty,
+           !LogFileWriter.validDestination(URL(fileURLWithPath: normalizedServiceLogPath)) {
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("service.log.invalid")
+            alert.runModal()
+            return
+        }
+        do {
+            try TaskEditorCommit.validate(task, id: editingID, in: modelContext)
+        } catch TaskEditorCommit.Failure.deleted {
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("editor.deleted")
+            alert.addButton(withTitle: L10n.tr("editor.save_new"))
+            alert.addButton(withTitle: L10n.tr("editor.cancel"))
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            editorState.taskToEdit = nil
+            editingID = nil
+            loadedCount = 0
+        } catch {
+            presentErrorAlert(titleKey: "error.save_failed.title", messageKey: "error.save_failed.message", error: error)
+            return
+        }
         if isBackgroundService && serviceAutoStart && !LaunchAtLogin.shared.setEnabled(true) {
             return
         }
-        let target = task ?? ScheduledTask()
-        if task == nil { target.id = newTaskID }
-        let wasBackgroundService = target.isBackgroundService
-        let wasManualOnly = target.isManualOnly
-        let oldName = target.name
+        let target = ScheduledTask()
+        target.id = editingID ?? newTaskID
+        target.executionCount = task?.executionCount ?? 0
+        let wasBackgroundService = task?.isBackgroundService ?? false
+        let wasManualOnly = task?.isManualOnly ?? false
+        let oldName = task?.name
 
         target.name = name.trimmingCharacters(in: .whitespaces)
         target.shell = shell
@@ -1085,7 +1125,6 @@ struct TaskEditorView: View {
         target.serviceRestartPolicy = serviceRestartPolicy
         target.serviceRestartDelaySeconds = max(1, serviceRestartDelaySeconds)
         target.serviceLogEnabled = serviceLogEnabled
-        let normalizedServiceLogPath = Self.normalizePath(serviceLogPath)
         target.serviceLogPath = normalizedServiceLogPath.isEmpty ? nil : normalizedServiceLogPath
         target.serviceLogMaxSizeMB = max(1, serviceLogMaxSizeMB)
         target.serviceLogRotationCount = max(0, serviceLogRotationCount)
@@ -1108,42 +1147,38 @@ struct TaskEditorView: View {
             target.nextRunAt = nil
         }
 
-        if task == nil {
-            modelContext.insert(target)
+        let saved: ScheduledTask
+        do {
+            saved = try TaskEditorCommit.save(target, existing: task, in: modelContext)
+        } catch {
+            presentErrorAlert(titleKey: "error.save_failed.title",
+                              messageKey: "error.save_failed.message",
+                              error: error)
+            return
         }
 
-        if task != nil, !target.isBackgroundService, !target.isManualOnly,
-           oldName != target.name || wasBackgroundService || wasManualOnly {
-            for log in target.executionLogs {
+        if task != nil, !saved.isBackgroundService, !saved.isManualOnly,
+           oldName != saved.name || wasBackgroundService || wasManualOnly {
+            for log in saved.executionLogs {
                 do {
                     try TaskLogFiles.materializeHistoryFile(for: log)
                 } catch {
                     NSLog("⚠️ History log file update failed: \(error)")
                 }
             }
+            do { try modelContext.save() }
+            catch { NSLog("⚠️ History log path save failed: \(error)") }
         }
 
-        do {
-            try modelContext.save()
-        } catch {
-            // Keep window open so the user can retry or copy out their edits.
-            if task == nil {
-                modelContext.delete(target)
-            }
-            presentErrorAlert(titleKey: "error.save_failed.title",
-                              messageKey: "error.save_failed.message",
-                              error: error)
-            return
-        }
         TaskScheduler.shared.rebuildSchedule()
-        let isRunning = TaskScheduler.shared.runningTaskIDs.contains(target.id)
-        let isWaitingForRestart = ScriptExecutor.shared.serviceRestartDates[target.id] != nil
+        let isRunning = TaskScheduler.shared.runningTaskIDs.contains(saved.id)
+        let isWaitingForRestart = ScriptExecutor.shared.serviceRestartDates[saved.id] != nil
         if ((isRunning || isWaitingForRestart)
-            && (!target.isEnabled || (wasBackgroundService && !target.isBackgroundService)))
-            || (isWaitingForRestart && target.serviceRestartPolicy == .never) {
-            ScriptExecutor.shared.cancel(taskId: target.id)
+            && (!saved.isEnabled || (wasBackgroundService && !saved.isBackgroundService)))
+            || (isWaitingForRestart && saved.serviceRestartPolicy == .never) {
+            ScriptExecutor.shared.cancel(taskId: saved.id)
         }
-        EditorState.shared.lastSavedTask = target
+        EditorState.shared.lastSavedTask = saved
         closeWindow()
     }
 }

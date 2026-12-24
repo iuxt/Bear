@@ -24,7 +24,7 @@ struct FileWatcherTests {
     }
 
     /// Polls `condition` for up to `timeout` seconds.
-    private func waitFor(_ condition: @escaping () -> Bool, timeout: TimeInterval = 2) async -> Bool {
+    private func waitFor(_ condition: @escaping () -> Bool, timeout: TimeInterval = 10) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if condition() { return true }
@@ -124,8 +124,9 @@ struct FileWatcherTests {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
 
-        // 等防抖窗口完全结束
-        try await Task.sleep(nanoseconds: 1_000_000_000)
+        // 回调在主队列执行。先等首次通知，再检查整个防抖窗口内没有重复通知。
+        #expect(await waitFor { counter.count > 0 })
+        try await Task.sleep(for: .milliseconds(600))
         #expect(counter.count == 1, "5 次密集写入应合并为 1 次回调，实际 \(counter.count) 次")
     }
 

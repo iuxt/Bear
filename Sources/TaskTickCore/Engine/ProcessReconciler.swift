@@ -10,10 +10,7 @@ import Darwin
 /// always signalable, so EPERM here means the PID has been recycled to a
 /// process owned by another user — treat that as "not the same process".
 ///
-/// `startTime` runs `ps -p <pid> -o lstart=` and returns the trimmed output
-/// (e.g. `Mon May 12 14:23:45 2026`). The value is locale-formatted but
-/// stable across calls for the same process, which is all the reconciler
-/// needs — we compare strings, never parse.
+/// The kernel start timestamp is independent of the user's locale and time zone.
 public enum ProcessReconciler {
     /// Keep the fingerprint with the PID for the entire adopted lifetime.
     public struct Identity: Sendable, Equatable {
@@ -25,10 +22,18 @@ public enum ProcessReconciler {
             self.startTime = startTime
         }
 
-        public var isCurrent: Bool {
-            ProcessReconciler.isAlive(pid: pid)
-                && ProcessReconciler.startTime(pid: pid) == startTime
+        public enum Status { case current, gone, unavailable }
+
+        public var status: Status {
+            guard ProcessReconciler.isAlive(pid: pid) else { return .gone }
+            guard let actual = ProcessReconciler.startTime(pid: pid) else { return .unavailable }
+            if startTime.hasPrefix("bsd:") { return actual == startTime ? .current : .gone }
+            // Old stores contain the local ps display string.
+            guard let legacy = ProcessReconciler.legacyStartTime(pid: pid) else { return .unavailable }
+            return legacy == startTime ? .current : .gone
         }
+
+        public var isCurrent: Bool { status == .current }
 
         @discardableResult
         public func signalGroup(_ signal: Int32) -> Bool {
@@ -74,7 +79,7 @@ public enum ProcessReconciler {
                     && info.pbi_start_tvsec == seconds && info.pbi_start_tvusec == microseconds
             }
 
-            private static func info(pid: Int32) -> proc_bsdinfo? {
+            fileprivate static func info(pid: Int32) -> proc_bsdinfo? {
                 var info = proc_bsdinfo()
                 let size = Int32(MemoryLayout<proc_bsdinfo>.size)
                 guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
@@ -103,6 +108,11 @@ public enum ProcessReconciler {
 
     public static func startTime(pid: Int32) -> String? {
         guard pid > 0 else { return nil }
+        guard let info = GroupIdentity.Member.info(pid: pid) else { return nil }
+        return "bsd:\(info.pbi_start_tvsec):\(info.pbi_start_tvusec)"
+    }
+
+    private static func legacyStartTime(pid: Int32) -> String? {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/bin/ps")
         proc.arguments = ["-p", "\(pid)", "-o", "lstart="]

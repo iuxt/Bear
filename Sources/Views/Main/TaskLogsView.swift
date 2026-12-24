@@ -92,7 +92,7 @@ private struct TaskLogHistory: View {
     /// selection; right-clicking outside it acts on just that row.
     private func deleteTargets(rightClicked log: ExecutionLog) -> [ExecutionLog] {
         let picked = liveSelection
-        return picked.contains(log) ? picked : [log]
+        return (picked.contains(log) ? picked : [log]).filter { $0.status != .running }
     }
 
     private func deleteMenuTitle(count: Int) -> String {
@@ -156,6 +156,7 @@ private struct TaskLogHistory: View {
                             logsToDelete = targets
                             showingDeleteAlert = true
                         }
+                        .disabled(targets.isEmpty)
                     }
                 }
                 if totalCount > limit {

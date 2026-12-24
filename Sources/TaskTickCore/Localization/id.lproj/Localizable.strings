@@ -524,3 +524,12 @@
 "common.no" = "No";
 
 "time.just_now" = "baru saja";
+
+"crontab.read_failed" = "Tidak dapat membaca crontab. Periksa izin dan buka kembali jendela ini.";
+"crontab.comment.failed" = "Tugas telah diimpor, tetapi crontab tidak dapat diperbarui. Periksa entri untuk menghindari eksekusi ganda.";
+"service.log.invalid" = "Pilih file log biasa atau masukkan jalur file baru.";
+"editor.deleted" = "Tugas ini telah dihapus. Simpan draf sebagai tugas baru?";
+"editor.save_new" = "Simpan sebagai tugas baru";
+"task.detail.log_directory" = "Folder log";
+"clear_logs.failed.title" = "Tidak dapat mengosongkan log";
+"clear_logs.failed.message" = "Tidak dapat mengosongkan file log: %@";

@@ -524,3 +524,12 @@
 "common.no" = "No";
 
 "time.just_now" = "ahora mismo";
+
+"crontab.read_failed" = "No se pudo leer crontab. Comprueba los permisos y vuelve a abrir esta ventana.";
+"crontab.comment.failed" = "Se importaron las tareas, pero no se pudo actualizar crontab. Revisa las entradas para evitar ejecuciones duplicadas.";
+"service.log.invalid" = "Elige un archivo de registro normal o introduce una nueva ruta de archivo.";
+"editor.deleted" = "Esta tarea se eliminó. ¿Guardar el borrador como una tarea nueva?";
+"editor.save_new" = "Guardar como tarea nueva";
+"task.detail.log_directory" = "Carpeta de registros";
+"clear_logs.failed.title" = "No se pudieron vaciar los registros";
+"clear_logs.failed.message" = "No se pudieron vaciar los archivos de registro: %@";

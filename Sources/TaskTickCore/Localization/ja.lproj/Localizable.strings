@@ -524,3 +524,12 @@
 "common.no" = "No";
 
 "time.just_now" = "たった今";
+
+"crontab.read_failed" = "crontab を読み込めません。権限を確認し、このウインドウを開き直してください。";
+"crontab.comment.failed" = "タスクを読み込みましたが、crontab を更新できませんでした。重複実行を防ぐため、現在の項目を確認してください。";
+"service.log.invalid" = "通常のログファイルを選ぶか、新しいファイルのパスを入力してください。";
+"editor.deleted" = "このタスクは削除されました。下書きを新しいタスクとして保存しますか？";
+"editor.save_new" = "新規タスクとして保存";
+"task.detail.log_directory" = "ログフォルダ";
+"clear_logs.failed.title" = "ログを消去できません";
+"clear_logs.failed.message" = "ログファイルを消去できませんでした：%@";

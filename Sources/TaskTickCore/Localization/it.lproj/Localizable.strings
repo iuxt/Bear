@@ -524,3 +524,12 @@
 "common.no" = "No";
 
 "time.just_now" = "proprio ora";
+
+"crontab.read_failed" = "Impossibile leggere crontab. Verifica i permessi e riapri questa finestra.";
+"crontab.comment.failed" = "Attività importate, ma non è stato possibile aggiornare crontab. Controlla le voci per evitare esecuzioni duplicate.";
+"service.log.invalid" = "Seleziona un file di log normale o inserisci un nuovo percorso file.";
+"editor.deleted" = "Questa attività è stata eliminata. Salvare la bozza come nuova attività?";
+"editor.save_new" = "Salva come nuova attività";
+"task.detail.log_directory" = "Cartella dei log";
+"clear_logs.failed.title" = "Impossibile svuotare i log";
+"clear_logs.failed.message" = "Impossibile svuotare i file di log: %@";

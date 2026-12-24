@@ -1,4 +1,5 @@
 import AppKit
+import SwiftData
 import Foundation
 import UniformTypeIdentifiers
 import TaskTickCore
@@ -29,6 +30,22 @@ struct LogExporter {
     /// `nameHint` seeds the archive name (e.g. a task name, or "TaskTick").
     static func exportLogs(_ logs: [ExecutionLog], nameHint: String) {
         guard !logs.isEmpty else { return }
+        exportArchive(nameHint: nameHint) { visit in
+            for log in logs where log.modelContext != nil { try visit(log) }
+        }
+    }
+
+    /// Keep the display limit independent of the export. Fetch in batches so
+    /// a long retention period doesn't materialize all output at once.
+    static func exportHistory(_ descriptor: FetchDescriptor<ExecutionLog>, in context: ModelContext) {
+        exportArchive(nameHint: "TaskTick") { visit in
+            try context.enumerate(descriptor, batchSize: 100) { try visit($0) }
+        }
+    }
+
+    private typealias LogSource = (_ visit: (ExecutionLog) throws -> Void) throws -> Void
+
+    private static func exportArchive(nameHint: String, logs: LogSource) {
         let hint = sanitize(nameHint)
         let folder = "\(hint)-logs-\(fileStamp.string(from: Date()))"
         save(render: { try makeZip(folderName: folder, logs: logs, to: $0) },
@@ -68,7 +85,7 @@ struct LogExporter {
     /// `NSFileCoordinator(.forUploading)` — the system's dependency-free zipper —
     /// over a temporary folder so the archive contains `<folderName>/<file>.log`.
     private static func makeZip(folderName: String,
-                                logs: [ExecutionLog],
+                                logs: LogSource,
                                 to destination: URL) throws {
         let fm = FileManager.default
         let tmpRoot = fm.temporaryDirectory.appendingPathComponent("tasktick-export-\(UUID().uuidString)", isDirectory: true)
@@ -78,7 +95,7 @@ struct LogExporter {
 
         var occurrences: [String: Int] = [:]
         var used = Set<String>()
-        for log in logs where log.modelContext != nil {
+        try logs { log in
             let base = "\(fileStamp.string(from: log.startedAt))-\(sanitize(log.task?.name ?? L10n.tr("log.unknown_task")))"
             var number = occurrences[base, default: 1]
             var name = number == 1 ? "\(base).log" : "\(base)-\(number).log"
@@ -96,7 +113,7 @@ struct LogExporter {
         coordinator.coordinate(readingItemAt: dir, options: [.forUploading], error: &coordError) { zippedURL in
             do {
                 if fm.fileExists(atPath: destination.path) {
-                    try fm.removeItem(at: destination)
+                    try LogFileWriter.removeFile(destination)
                 }
                 try fm.copyItem(at: zippedURL, to: destination)
             } catch {

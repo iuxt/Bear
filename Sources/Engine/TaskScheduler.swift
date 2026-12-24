@@ -41,6 +41,7 @@ final class TaskScheduler: ObservableObject {
 
     func configure(modelContext: ModelContext) {
         self.modelContext = modelContext
+        if executor !== ScriptExecutor.shared { executor.scheduler = self }
     }
 
     func start() {
@@ -85,6 +86,18 @@ final class TaskScheduler: ObservableObject {
         hasFiredLaunchTasks = false
         removeSleepWakeObservers()
         removeSystemChangeObservers()
+    }
+
+    /// A due occurrence can be blocked by a manual run, an adopted process
+    /// or a scheduled run. Reconsider it even if no future timer was armed.
+    func executionDidFinish(_ id: UUID) {
+        runningTaskIDs.remove(id)
+        guard isRunning, !isPausedForRestore, let modelContext else { return }
+        let descriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate { $0.id == id })
+        if let task = try? modelContext.fetch(descriptor).first,
+           task.isEnabled, let due = task.nextRunAt, due <= Date() {
+            rebuildSchedule()
+        }
     }
 
     func rebuildSchedule() {
@@ -227,7 +240,7 @@ final class TaskScheduler: ObservableObject {
     /// enabled, including when TaskTick was opened manually.
     /// They remain outside the time scheduler (`isManualOnly == true`) and are
     /// subsequently supervised by ScriptExecutor's restart policy.
-    private func startBackgroundServices() {
+    func startBackgroundServices() {
         guard isRunning, !isPausedForRestore, let modelContext,
               isLaunchAtLoginEnabled() else { return }
         let descriptor = FetchDescriptor<ScheduledTask>(
@@ -238,10 +251,12 @@ final class TaskScheduler: ObservableObject {
         guard let services = try? modelContext.fetch(descriptor) else { return }
         for service in services where !runningTaskIDs.contains(service.id) {
             let serviceID = service.id
+            guard executor.canAutoStart(serviceID) else { continue }
             runningTaskIDs.insert(serviceID)
             Task { @MainActor in
                 defer { runningTaskIDs.remove(serviceID) }
                 guard isRunning, !isPausedForRestore, isLaunchAtLoginEnabled(),
+                      executor.canAutoStart(serviceID), service.modelContext != nil,
                       service.isEnabled, service.isBackgroundService,
                       service.serviceAutoStart else { return }
                 await executor.execute(
@@ -288,10 +303,7 @@ final class TaskScheduler: ObservableObject {
 
         Task { @MainActor in
             await executor.execute(task: task, triggeredBy: triggeredBy, modelContext: modelContext)
-            runningTaskIDs.remove(taskId)
-            if task.modelContext != nil, task.isEnabled, let nextRun = task.nextRunAt, nextRun <= Date() {
-                rebuildSchedule()
-            }
+            executionDidFinish(taskId)
         }
     }
 
@@ -562,6 +574,7 @@ final class TaskScheduler: ObservableObject {
             }
         }
 
+        let firstMinute = calendar.dateInterval(of: .minute, for: scheduledDate)?.start ?? scheduledDate
         var occurrenceDay = calendar.startOfDay(for: scheduledDate)
         let executionCount = task.executionCount
 
@@ -593,7 +606,7 @@ final class TaskScheduler: ObservableObject {
                     c.second = 0
                     return calendar.date(from: c)
                 }
-                if let earliest = dayCandidates.filter({ $0 > date && $0 >= scheduledDate }).min() {
+                if let earliest = dayCandidates.filter({ $0 > date && $0 >= firstMinute }).min() {
                     switch task.endRepeatType {
                     case .never:
                         return earliest
