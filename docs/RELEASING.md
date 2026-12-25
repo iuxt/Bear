@@ -1,8 +1,8 @@
-# Releasing TaskTick
+# Releasing Bear
 
 [`VERSION`](../VERSION) is the project's version source. The App, website,
 Docker image, DMG filenames, and new release tags use the same
-`major.minor.patch` version. Historical tags stay available.
+`major.minor.patch` version.
 
 Use the version script from the repository root.
 
@@ -36,9 +36,9 @@ To build both DMGs locally, import the certificate and either store notarization
 credentials in a keychain profile:
 
 ```bash
-xcrun notarytool store-credentials TaskTick-notary
+xcrun notarytool store-credentials Bear-notary
 DEVELOPER_ID_APPLICATION="Developer ID Application: …" \
-APPLE_NOTARY_KEYCHAIN_PROFILE="TaskTick-notary" \
+APPLE_NOTARY_KEYCHAIN_PROFILE="Bear-notary" \
 ./scripts/build.py --macos-release
 ```
 

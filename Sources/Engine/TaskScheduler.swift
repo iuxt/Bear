@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Master timer-based task scheduler.
 /// Maintains a single timer that fires at the earliest `nextRunAt` across all enabled tasks.
@@ -235,9 +235,9 @@ final class TaskScheduler: ObservableObject {
         if !tasks.isEmpty { saveScheduleChanges() }
     }
 
-    /// Start services whose Start at Login switch is on once TaskTick launches.
-    /// Match the UI: both the service setting and TaskTick's login item must be
-    /// enabled, including when TaskTick was opened manually.
+    /// Start services whose Start at Login switch is on once Bear launches.
+    /// Match the UI: both the service setting and Bear's login item must be
+    /// enabled, including when Bear was opened manually.
     /// They remain outside the time scheduler (`isManualOnly == true`) and are
     /// subsequently supervised by ScriptExecutor's restart policy.
     func startBackgroundServices() {

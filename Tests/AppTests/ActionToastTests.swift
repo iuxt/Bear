@@ -1,6 +1,6 @@
 import XCTest
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 final class ActionToastTests: XCTestCase {
     override func setUp() {

@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import SwiftData
 import UniformTypeIdentifiers
-import TaskTickCore
+import BearCore
 
 /// Exports and imports tasks as JSON files.
 @MainActor
@@ -79,7 +79,7 @@ struct TaskExporter {
 
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType.json]
-        panel.nameFieldStringValue = "TaskTick-export.json"
+        panel.nameFieldStringValue = "Bear-export.json"
         panel.title = "Export Tasks"
 
         guard panel.runModal() == .OK, let url = panel.url else { return }

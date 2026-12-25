@@ -23,7 +23,7 @@ def export_svg(path, *, small=False):
 
     # Only standalone exports need the inset and continuous corners supplied by macOS.
     svg = ET.fromstring(f'''<svg xmlns="{SVG}" width="1024" height="1024" viewBox="0 0 1024 1024">
-      <title>TaskTick</title>
+      <title>Bear</title>
       <desc>A mint bear with alarm bells for ears and clock hands forming a check mark.</desc>
       <defs>
         <clipPath id="tile">

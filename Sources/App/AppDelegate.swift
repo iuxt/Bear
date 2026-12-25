@@ -2,7 +2,7 @@ import AppKit
 import CoreServices
 import SwiftData
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// Show a modal warning alert for a non-fatal error. Use at sites where we previously
 /// swallowed errors with `try?` and the user needs to know the action didn't take effect.
@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Catch SIGTERM / SIGINT / SIGHUP so the shutdown path runs on those too.
-    /// AppKit doesn't install signal handlers by default — `pkill TaskTick`,
+    /// AppKit doesn't install signal handlers by default — `pkill Bear`,
     /// `kill <pid>`, terminal Ctrl+C, etc. would otherwise drop the process
     /// instantly, leaving spawned scripts re-parented to launchd as orphans
     /// (the exact "zombie task" behavior that fired this fix). SIGKILL we
@@ -90,14 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TaskScheduler.shared.stopAdoptionPoll()
         LogRetentionManager.shared.stop()
         do {
-            try TaskTickApp._sharedModelContainer.mainContext.save()
+            try BearApp._sharedModelContainer.mainContext.save()
         } catch {
             NSLog("⚠️ Final save on shutdown failed: \(error.localizedDescription)")
         }
         // save() writes to the -wal sidecar but does NOT merge it into the main store.
         // A -wal left behind can be orphaned and its contents lost during an
         // internal restart. Force a checkpoint now so the main store is self-contained.
-        StoreHardener.checkpoint(at: TaskTickApp._storeURL)
+        StoreHardener.checkpoint(at: BearApp._storeURL)
     }
 
     /// Surface the SwiftUI main window. SwiftUI's `Window(id:)` destroys its
@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Quit-event reasons meaning the whole login session is ending
     /// (logout / restart / shutdown). Replying `.terminateCancel` — or parking
     /// on a modal alert — in that path makes loginwindow abort the sequence
-    /// and blame us ("TaskTick interrupted shutdown").
+    /// and blame us ("Bear interrupted shutdown").
     private static let sessionEndQuitReasons: Set<OSType> = [
         OSType(kAELogOut), OSType(kAEReallyLogOut),
         OSType(kAEShowRestartDialog), OSType(kAERestart),
@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func runningTaskNames() -> [String] {
         let runningIDs = TaskScheduler.shared.runningTaskIDs
         guard !runningIDs.isEmpty else { return [] }
-        let context = TaskTickApp._sharedModelContainer.mainContext
+        let context = BearApp._sharedModelContainer.mainContext
         guard let tasks = try? context.fetch(FetchDescriptor<ScheduledTask>()) else { return [] }
         return tasks.filter { runningIDs.contains($0.id) }.map(\.name)
     }

@@ -6,7 +6,7 @@ struct NotificationDirective: Equatable, Sendable {
     let body: String?
 }
 
-/// Scans a live stdout byte stream for `@tasktick:notify {json}` sentinel lines,
+/// Scans a live stdout byte stream for `@bear:notify {json}` sentinel lines,
 /// strips them from the passthrough bytes, and surfaces them as directives.
 ///
 /// Stateful (it buffers the trailing partial line across chunks) and fed from
@@ -23,7 +23,7 @@ struct NotificationDirective: Equatable, Sendable {
 /// output" — the original line passes through verbatim, never a crash.
 final class NotificationDirectiveScanner: @unchecked Sendable {
 
-    private static let sentinel = "@tasktick:notify"
+    private static let sentinel = "@bear:notify"
     /// Safety cap: stop withholding a "could-be-directive" partial line once it
     /// grows past this, so a runaway script that prints the prefix then gigabytes
     /// without a newline can't pin output in the buffer forever.

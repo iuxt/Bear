@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// File ownership shared by history migration and the clear action.
 enum TaskLogFiles {

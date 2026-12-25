@@ -1,5 +1,5 @@
 import Foundation
-import TaskTickCore
+import BearCore
 
 /// The editor's schedule is applied identically when previewing and saving.
 struct TaskScheduleConfiguration {

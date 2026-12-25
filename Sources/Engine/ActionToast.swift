@@ -1,5 +1,5 @@
 import Foundation
-import TaskTickCore
+import BearCore
 
 /// Single entry point for "user just performed an action" banners.
 /// Run/Stop actions can display a native notification.

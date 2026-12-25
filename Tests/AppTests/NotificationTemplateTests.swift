@@ -1,5 +1,5 @@
 import XCTest
-@testable import TaskTickApp
+@testable import BearApp
 
 /// Custom reminder content shared by every channel — issue #48.
 final class NotificationTemplateTests: XCTestCase {

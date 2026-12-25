@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 struct CronEditorView: View {
     @Binding var expression: String

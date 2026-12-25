@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 import ServiceManagement
-import TaskTickCore
+import BearCore
 
 @MainActor
 final class LaunchAtLogin: ObservableObject {

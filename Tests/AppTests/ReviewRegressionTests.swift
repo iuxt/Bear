@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-@testable import TaskTickApp
-@testable import TaskTickCore
+@testable import BearApp
+@testable import BearCore
 
 @Suite("Full review regressions", .serialized)
 struct ReviewRegressionTests {
@@ -92,7 +92,7 @@ struct ReviewRegressionTests {
 
     @Test("Perl validation never executes BEGIN or CHECK blocks")
     func perlIsNonExecuting() async throws {
-        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("tasktick-perl-\(UUID().uuidString)")
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("bear-perl-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: marker) }
         let quoted = ScriptExecutor.singleQuoted(marker.path)
         for block in ["BEGIN", "CHECK"] {
@@ -233,10 +233,10 @@ struct ReviewRegressionTests {
     }
 
     @Test("Directive recognition is independent of read boundaries", arguments: [
-        "ordinary prefix @tasktick:notify {\"title\":\"ordinary\"}\n",
-        "\u{1b}[32m@tasktick:notify {\"title\":\"real\"}\u{1b}[0m\n",
-        "@tasktick:notify {\"title\":\"real\"}",
-        "prefix @tasktick:notify {\"title\":\"ordinary\"}"
+        "ordinary prefix @bear:notify {\"title\":\"ordinary\"}\n",
+        "\u{1b}[32m@bear:notify {\"title\":\"real\"}\u{1b}[0m\n",
+        "@bear:notify {\"title\":\"real\"}",
+        "prefix @bear:notify {\"title\":\"ordinary\"}"
     ])
     func directiveChunkBoundaries(_ text: String) {
         let bytes = Data(text.utf8)
@@ -296,7 +296,7 @@ struct ReviewRegressionTests {
     }
 
     private func temporaryDirectory() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasktick-regression-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bear-regression-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

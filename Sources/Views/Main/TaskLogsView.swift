@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import TaskTickCore
+import BearCore
 
 struct TaskLogsView: View {
     let task: ScheduledTask

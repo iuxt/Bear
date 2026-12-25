@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Enforces the retention preference automatically. Cleanup runs once during
 /// launch and then daily, in bounded transactions that yield between batches.
@@ -9,7 +9,7 @@ import TaskTickCore
 @MainActor
 final class LogRetentionManager {
     static let shared = LogRetentionManager()
-    private static let fileQueue = DispatchQueue(label: "com.iuxt.tasktick.retention", qos: .utility)
+    private static let fileQueue = DispatchQueue(label: "iuxt.bear.retention", qos: .utility)
 
     private var container: ModelContainer?
     private var timer: Timer?

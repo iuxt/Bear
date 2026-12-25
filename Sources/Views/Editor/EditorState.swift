@@ -1,5 +1,5 @@
 import Foundation
-import TaskTickCore
+import BearCore
 
 enum TaskCreationKind {
     case scheduled

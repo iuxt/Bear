@@ -1,5 +1,5 @@
 import Foundation
-import TaskTickCore
+import BearCore
 
 /// Reads the current run's start time from its execution log for the
 /// detail-page schedule card.

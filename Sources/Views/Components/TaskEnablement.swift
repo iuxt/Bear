@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Changes future automatic launches without starting or stopping the process.
 /// Keep the legacy enabled flag on so manually started services retain their

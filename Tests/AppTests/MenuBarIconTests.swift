@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import TaskTickApp
+@testable import BearApp
 
 @MainActor
 @Test("Menu bar states load matching template artwork")

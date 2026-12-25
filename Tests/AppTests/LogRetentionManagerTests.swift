@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("Automatic log retention")
 struct LogRetentionManagerTests {

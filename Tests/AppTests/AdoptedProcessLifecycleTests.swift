@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-@testable import TaskTickApp
-@testable import TaskTickCore
+@testable import BearApp
+@testable import BearCore
 
 @Suite("Adopted process lifecycle", .serialized)
 struct AdoptedProcessLifecycleTests {
@@ -67,7 +67,7 @@ struct AdoptedProcessLifecycleTests {
         arguments: ["stop", "shutdown", "shutdownDuringStop"])
     @MainActor
     func cleanupSurvivesLeaderExit(_ action: String) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasktick-adopted-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bear-adopted-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let childFile = root.appendingPathComponent("child.pid")

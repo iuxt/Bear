@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Imports tasks from the system crontab.
 struct CrontabImporter {
@@ -282,7 +282,7 @@ struct CrontabImporter {
                 guard entry.snapshot == snapshot, lines.indices.contains(index),
                       lines[index].trimmingCharacters(in: .whitespaces) == entry.originalLine
                 else { return false }
-                lines[index] = "# [TaskTick imported] " + lines[index]
+                lines[index] = "# [Bear imported] " + lines[index]
             }
             return try install(lines.joined(separator: "\n"))
         } catch {

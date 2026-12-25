@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// Side-by-side preview of candidate layouts for the "Date & Time" section of
-/// the task editor. Dev-only — wired into the View menu in `TaskTickApp`.
+/// the task editor. Dev-only — wired into the View menu in `BearApp`.
 /// All variants share the same backing state so you can edit values once and
 /// see how every layout renders them.
 struct ScheduleLayoutDemoView: View {

@@ -1,6 +1,6 @@
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("Menu Bar Task Selection Tests")
 struct MenuBarTaskSelectionTests {

@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// An orange banner shown when a failed run's stderr indicates sudo aborted
 /// because there was no terminal to prompt for a password (issue #40).

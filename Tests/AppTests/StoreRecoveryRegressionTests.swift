@@ -2,8 +2,8 @@ import Foundation
 import SQLite3
 import SwiftData
 import Testing
-@testable import TaskTickApp
-@testable import TaskTickCore
+@testable import BearApp
+@testable import BearCore
 
 @Suite("Store recovery and migration regressions")
 struct StoreRecoveryRegressionTests {
@@ -137,7 +137,7 @@ struct StoreRecoveryRegressionTests {
         }
     }
 
-    @Test("A valid SQLite file without TaskTick tables is rejected")
+    @Test("A valid SQLite file without Bear tables is rejected")
     func unrelatedSQLiteIsRejected() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -153,7 +153,7 @@ struct StoreRecoveryRegressionTests {
     }
 
     private func temporaryDirectory() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasktick-store-regression-\(UUID().uuidString)")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bear-store-regression-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return root
     }

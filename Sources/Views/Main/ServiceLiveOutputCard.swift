@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// Observe streaming updates here so each flush only redraws the log card.
 struct ServiceLiveOutputCard: View {

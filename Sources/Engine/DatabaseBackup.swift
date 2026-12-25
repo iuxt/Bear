@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import SwiftData
 import os
-import TaskTickCore
+import BearCore
 
 /// Manages automatic data backups.
 ///
@@ -22,9 +22,9 @@ import TaskTickCore
 final class DatabaseBackup: ObservableObject {
     static let shared = DatabaseBackup()
 
-    private static let logger = Logger(subsystem: "com.iuxt.TaskTick", category: "DatabaseBackup")
-    private static let fileExtension = "tasktickbackup"
-    /// Filenames look like `2026-04-21T10-30-45Z.tasktickbackup` so they sort lexically.
+    private static let logger = Logger(subsystem: "iuxt.bear", category: "DatabaseBackup")
+    private static let fileExtension = "bearbackup"
+    /// Filenames look like `2026-04-21T10-30-45Z.bearbackup` so they sort lexically.
     private static let timestampFormatter: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime]
@@ -64,9 +64,9 @@ final class DatabaseBackup: ObservableObject {
         self.isEnabled = UserDefaults.standard.object(forKey: "backupEnabled") as? Bool ?? true
         self.intervalHours = UserDefaults.standard.object(forKey: "backupIntervalHours") as? Int ?? 24
         self.maxBackups = UserDefaults.standard.object(forKey: "backupMaxCount") as? Int ?? 5
-        let bundleId = Bundle.main.bundleIdentifier ?? "com.iuxt.TaskTick"
+        let bundleId = Bundle.main.bundleIdentifier ?? "iuxt.bear"
         let subDir = bundleId.hasSuffix(".dev") ? "backups-dev" : "backups"
-        let defaultDir = NSHomeDirectory() + "/.tasktick/" + subDir
+        let defaultDir = NSHomeDirectory() + "/.bear/" + subDir
         self.customDirectory = UserDefaults.standard.string(forKey: "backupDirectory") ?? defaultDir
     }
 
@@ -74,7 +74,7 @@ final class DatabaseBackup: ObservableObject {
 
     private var activeStore: URL?
     private var storeName: String {
-        activeStore?.lastPathComponent ?? (BundleContext.isDev ? "tasktick-dev.store" : "default.store")
+        activeStore?.lastPathComponent ?? (BundleContext.isDev ? "bear-dev.store" : "default.store")
     }
     func configure(storeURL: URL, modelContext: ModelContext? = nil) {
         activeStore = storeURL
@@ -221,7 +221,7 @@ final class DatabaseBackup: ObservableObject {
 
         do {
             // Atomic write: data lands at a temp path then is renamed into place,
-            // so a crash mid-write never leaves a half-written .tasktickbackup behind.
+            // so a crash mid-write never leaves a half-written .bearbackup behind.
             try data.write(to: fileURL, options: .atomic)
             Self.logger.info("Backup written to \(fileURL.path) (\(exportedTasks.count) tasks)")
             Self.pruneOldBackups(in: backupDir, keeping: maxBackups, legacyStoreName: storeName,
@@ -289,8 +289,8 @@ final class DatabaseBackup: ObservableObject {
             return result
         }
 
-        if TaskTickApp._needsRecovery {
-            let storeURL = TaskTickApp._storeURL
+        if BearApp._needsRecovery {
+            let storeURL = BearApp._storeURL
             let result: RestoreResult = await Task.detached(priority: .userInitiated) {
                 do {
                     try StoreRecovery.restore(payload.tasks, to: storeURL)
@@ -385,7 +385,7 @@ final class DatabaseBackup: ObservableObject {
 
     /// The replacement is staged and validated before any live path changes.
     private func restoreLegacy(from entry: BackupEntry) async -> RestoreResult {
-        let storeURL = TaskTickApp._storeURL
+        let storeURL = BearApp._storeURL
         let backupStore = entry.url.appendingPathComponent(storeURL.lastPathComponent)
         return await Task.detached(priority: .userInitiated) {
             do {
@@ -555,7 +555,7 @@ final class DatabaseBackup: ObservableObject {
 /// On-disk format for a single JSON backup. Versioned via `format`; older readers
 /// reject unknown formats rather than silently mis-decoding.
 struct BackupPayload: Codable {
-    static let currentFormat = "tasktick-backup-v1"
+    static let currentFormat = "bear-backup-v1"
 
     let format: String
     let appVersion: String

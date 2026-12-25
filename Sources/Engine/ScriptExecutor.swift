@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Strip ANSI escape sequences and terminal control codes.
 /// Safe for plain text — only removes invisible control characters.
@@ -47,7 +47,7 @@ final class ScriptExecutor: ObservableObject {
     /// Separate from running processes so Stop remains available during backoff.
     @Published private(set) var serviceRestartDates: [UUID: Date] = [:]
 
-    /// Processes that were running when a previous TaskTick session ended
+    /// Processes that were running when a previous Bear session ended
     /// and we re-acquired on launch. Retain the PID and start-time fingerprint — no Foundation
     /// `Process`, no live output capture. Cancellation works via direct
     /// signals to the process group.
@@ -123,7 +123,7 @@ final class ScriptExecutor: ObservableObject {
                     log.durationMs = Int(now.timeIntervalSince(log.startedAt) * 1000)
                 }
                 if (log.stderr ?? "").isEmpty {
-                    log.stderr = "[TaskTick] Process \(pid) exited while the app was not running. Exit code unknown."
+                    log.stderr = "[Bear] Process \(pid) exited while the app was not running. Exit code unknown."
                 }
                 cancelled += 1
                 continue
@@ -140,7 +140,7 @@ final class ScriptExecutor: ObservableObject {
                     log.durationMs = Int(now.timeIntervalSince(log.startedAt) * 1000)
                 }
                 if (log.stderr ?? "").isEmpty {
-                    log.stderr = "[TaskTick] PID \(pid) was recycled by macOS to a different process; this log's owner is presumed dead."
+                    log.stderr = "[Bear] PID \(pid) was recycled by macOS to a different process; this log's owner is presumed dead."
                 }
                 cancelled += 1
                 continue
@@ -154,7 +154,7 @@ final class ScriptExecutor: ObservableObject {
                 adoptedContexts[taskID] = context
                 if (log.stdout ?? "").isEmpty == false {
                     log.stdout = (log.stdout ?? "") +
-                        "\n\n[TaskTick] App was restarted while this script kept running. Output capture is paused — Stop will still work."
+                        "\n\n[Bear] App was restarted while this script kept running. Output capture is paused — Stop will still work."
                 }
                 adopted += 1
             } else {
@@ -283,7 +283,7 @@ final class ScriptExecutor: ObservableObject {
         } else if Self.parseShebangInvocation(from: scriptBody) != nil {
             do {
                 let directory = FileManager.default.temporaryDirectory
-                    .appendingPathComponent("tasktick-script-\(UUID().uuidString)")
+                    .appendingPathComponent("bear-script-\(UUID().uuidString)")
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
                     attributes: [.posixPermissions: 0o700])
                 temporaryScriptDirectory = directory
@@ -614,7 +614,7 @@ final class ScriptExecutor: ObservableObject {
                 group?.signal(SIGKILL)
                 if let context = self.adoptedContexts.removeValue(forKey: taskId) {
                     self.finalizeAdoptedLog(taskId: taskId,
-                        reason: "[TaskTick] Adopted process \(identity.pid) was stopped by user.", in: context)
+                        reason: "[Bear] Adopted process \(identity.pid) was stopped by user.", in: context)
                     try? context.save()
                 }
                 self.adoptedProcesses.removeValue(forKey: taskId)
@@ -640,7 +640,7 @@ final class ScriptExecutor: ObservableObject {
                 )).first?.startedAt)
             (scheduler ?? TaskScheduler.shared).runningTaskIDs.remove(taskId)
             finalizeAdoptedLog(taskId: taskId,
-                reason: "[TaskTick] Adopted process \(identity.pid) exited externally.", in: owningContext)
+                reason: "[Bear] Adopted process \(identity.pid) exited externally.", in: owningContext)
             do { try owningContext.save() }
             catch { NSLog("⚠️ Adopted process finalization failed: \(error)") }
             // No waitpid relationship survives app restart, so the exit code

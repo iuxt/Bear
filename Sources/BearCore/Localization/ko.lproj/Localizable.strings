@@ -1,0 +1,535 @@
+/* App */
+"app.name" = "Bear";
+
+/* Menu Bar */
+"menubar.settings" = "설정";
+"menubar.no_tasks" = "작업 없음";
+"menubar.next_run" = "다음 실행";
+"menubar.upcoming" = "예정된 작업";
+"menubar.quit" = "종료";
+
+/* Task List */
+"task.filter.all" = "전체";
+"task.filter.enabled" = "활성";
+"task.filter.disabled" = "비활성";
+"task.sort.created" = "생성 시간";
+"task.sort.last_run" = "마지막 수동 실행";
+"task.sort.ascending" = "오름차순";
+"task.sort.descending" = "내림차순";
+"task.search.prompt" = "작업 검색...";
+"task.empty.title" = "작업이 없습니다";
+"task.empty.description" = "+를 클릭하여 첫 번째 작업을 만드세요";
+"task.select.title" = "작업 선택";
+"task.select.description" = "사이드바에서 작업을 선택하여 세부 정보를 확인하거나, +를 클릭하여 새 작업을 만드세요";
+"task.interval.seconds" = "%d초";
+"task.status.enabled" = "활성";
+"task.status.disabled" = "비활성";
+"task.status.last_run" = "마지막 실행: %@";
+"task.duplicate" = "복제";
+"task.duplicate.name" = "%@ (복사)";
+"task.reveal_script" = "Finder에서 스크립트 보기";
+
+/* Task Detail */
+"task.detail.enable" = "활성화";
+"task.detail.disable" = "비활성화";
+"task.detail.run" = "실행";
+"task.detail.stop" = "중지";
+"task.detail.edit" = "편집";
+"task.detail.delete" = "삭제";
+"task.detail.schedule" = "일정";
+"task.detail.script" = "스크립트";
+"task.detail.preview_truncated" = "… (미리보기 잘림 — 처음 64 KB만 표시됨)";
+"task.detail.cron_expression" = "Cron 표현식";
+"task.detail.interval" = "간격";
+"task.detail.interval_value" = "%d초";
+"task.detail.next_run" = "다음 실행";
+"task.detail.last_run" = "마지막 실행";
+"task.detail.shell" = "셸";
+"task.detail.working_dir" = "작업 디렉토리";
+"task.detail.timeout" = "시간 제한";
+"task.detail.timeout_value" = "%d초";
+"task.detail.recent_logs" = "최근 실행";
+"task.detail.no_logs" = "실행 기록이 없습니다";
+"task.detail.view_logs" = "로그 보기";
+"task.detail.live_output" = "실시간 로그";
+"task.detail.live_output.waiting" = "실행 중 — 출력 대기 중";
+"task.detail.last_output" = "마지막 출력";
+"task.detail.last_output.running" = "실행 중입니다. 완료되면 출력이 표시됩니다";
+"task.detail.last_output.empty" = "이번 실행에는 출력이 없습니다";
+"task.detail.last_output.truncated" = "…(출력이 길어 처음 4000자만 표시합니다)";
+"task.detail.last_output.copy" = "복사";
+"task.detail.last_output.copied" = "출력을 복사했습니다";
+"task.detail.show_full_script" = "전체 스크립트 보기";
+"task.detail.collapse_script" = "접기";
+
+/* Task Editor Tabs */
+"editor.tab.basic" = "기본";
+"editor.tab.schedule" = "일정";
+"editor.tab.script" = "명령";
+"editor.tab.settings" = "설정";
+"editor.tab.notification" = "알림";
+
+/* Task Editor */
+"editor.title.new" = "새 작업";
+"editor.title.edit" = "작업 편집";
+"editor.cancel" = "취소";
+"editor.save" = "저장";
+"editor.section.basic" = "기본 정보";
+"editor.name" = "작업 이름";
+"editor.name.placeholder" = "작업 이름 입력";
+"editor.enabled" = "활성";
+"editor.section.schedule" = "일정";
+"editor.schedule_type" = "유형";
+"editor.interval" = "간격";
+"editor.interval.seconds" = "초";
+"editor.section.script" = "스크립트";
+"editor.script.source" = "소스";
+"editor.script.source.inline" = "인라인 스크립트";
+"editor.script.source.file" = "스크립트 파일";
+"editor.script.choose_file" = "파일 선택...";
+"editor.script.file_path" = "파일 경로";
+"editor.script.no_file" = "선택된 파일 없음";
+"editor.script.path_placeholder" = "파일 경로를 입력하거나 파일을 선택하세요";
+"editor.script.file_missing" = "이 경로에 파일이 없습니다";
+"editor.script.placeholder" = "실행할 셸 스크립트를 입력하세요";
+"editor.script.expand" = "편집기 확장";
+"editor.script.collapse" = "완료";
+"editor.script.validate" = "스크립트 검증";
+"editor.script.validating" = "검증 중...";
+"editor.script.valid" = "문법 정상";
+"editor.script.validate.unsupported" = "%@ 문법 검사를 지원하지 않아 건너뜀";
+"editor.script.invalid" = "문법 오류";
+"editor.shell" = "셸";
+"editor.working_dir" = "작업 디렉토리";
+"editor.working_dir.placeholder" = "작업 디렉토리 경로 (선택 사항)";
+"editor.working_dir.choose" = "디렉토리 선택";
+"editor.timeout" = "시간 제한";
+"editor.timeout.seconds" = "초";
+"editor.timeout.unlimited" = "시간 제한 없음";
+"editor.timeout.hint" = "-1(또는 임의의 음수)을 입력하면 시간 제한이 없습니다. 스크립트가 스스로 종료되거나 수동으로 중지될 때까지 계속 실행됩니다. 개발 서버 등 장시간 실행되는 프로세스에 유용합니다.";
+"editor.ignore_exit_code" = "종료 코드 무시";
+"editor.ignore_exit_code.hint" = "활성화하면 스크립트의 종료 코드와 관계없이 작업이 성공으로 처리됩니다. 정상적으로 완료되더라도 0이 아닌 종료 코드를 반환하는 스크립트에 유용합니다.";
+"editor.pre_run.section" = "사전 실행 명령";
+"editor.pre_run.enable" = "사전 실행 명령 사용";
+"editor.pre_run.placeholder" = "선택 사항: 스크립트 실행 전에 실행할 명령";
+"editor.pre_run.hint" = "스크립트 실행 전에 동일한 셸 세션에서 실행됩니다. 프록시, 환경 변수 등을 설정할 때 유용합니다. 예: export https_proxy=http://127.0.0.1:7890";
+"editor.section.notification" = "알림";
+"editor.notify_success" = "성공 시 알림";
+"editor.notify_failure" = "실패 시 알림";
+"editor.notify_action" = "작업 피드백 알림";
+"editor.notify_action.hint" = "활성화하면 이 작업을 수동으로 실행, 중지 또는 재시작할 때 시스템 알림 배너가 표시됩니다.";
+"editor.notify_only_when_output" = "출력이 있을 때만 알림";
+"editor.notify_only_when_output.hint" = "활성화하면 실행에 성공했지만 stdout 출력이 없는 경우 알림을 보내지 않습니다. 스크립트가 `echo`로 알릴 만한 정보를 실제로 출력했을 때만 알림이 전송됩니다.";
+"editor.notify_template" = "알림 내용";
+"editor.notify_template.enable" = "알림 내용 사용자 지정";
+"editor.notify_template.hint" = "스크립트 출력 요약 대신 직접 작성한 내용을 표시합니다. 시스템 알림과 강조 알림에 모두 적용됩니다.";
+"editor.notify_template.placeholders" = "사용 가능한 변수: {{output}} 출력 · {{firstLine}} 첫 줄 · {{lastLine}} 마지막 줄 · {{name}} 작업 이름 · {{duration}} 소요 시간 · {{exitCode}} 종료 코드 · {{status}} 성공/실패";
+"editor.notify_hint" = "작업 완료 시 macOS 시스템 알림으로 전송됩니다.";
+"editor.strong_reminder" = "성공 시 강조 알림";
+"editor.strong_reminder_hint" = "작업이 성공하면 플로팅 패널을 띄워 위의 알림 내용을 표시합니다. 비어 있으면 전체 출력을 표시합니다.";
+"editor.strong_reminder_short" = " 강조 알림";
+"strong_reminder.dismiss" = "확인";
+"strong_reminder.output" = "출력";
+"notify.success_short" = "성공";
+"notify.failure_short" = "실패";
+"notify.both_short" = "전체";
+"notify.off" = "끄기";
+
+/* Schedule */
+"schedule.cron" = "Cron 표현식";
+"schedule.interval" = "고정 간격";
+"schedule.date" = "날짜";
+"schedule.time" = "시간";
+"schedule.date_time" = "날짜 및 시간";
+"schedule.repeat" = "반복";
+"schedule.repeat_section" = "반복";
+"schedule.end_repeat" = "반복 종료";
+"schedule.end_date" = "종료 날짜";
+"schedule.end_count" = "반복 횟수";
+"schedule.times" = "회";
+"schedule.until" = "%@까지";
+"schedule.after_n_times" = "%d회";
+"schedule.run_missed" = "놓친 실행 수행";
+"schedule.repeat.cron" = "Cron 표현식";
+"schedule.jitter" = "무작위 지연";
+"schedule.jitter.unit" = "초";
+"schedule.jitter.help" = "실행할 때마다 설정한 초 이내에서 무작위로 지연시켜 매번 같은 시각을 피합니다.";
+"schedule.additional_times" = "추가 시간";
+"schedule.additional_time.add" = "시간 추가";
+"schedule.additional_time.remove" = "이 시간 삭제";
+"schedule.additional_time.help" = "반복 주기의 각 실행일에 위에 나열된 모든 시간마다 작업이 한 번씩 실행됩니다.";
+"schedule.timezone" = "시간대";
+"schedule.timezone.system" = "시스템 따르기 (%@)";
+"schedule.timezone.search" = "시간대 검색";
+"schedule.launch_section" = "시작";
+"schedule.run_on_launch" = "앱이 시작될 때마다 한 번 실행";
+"schedule.run_on_launch.help" = "일정 설정 여부와 관계없이 실행됩니다";
+"schedule.trigger_section" = "트리거";
+"schedule.manual_only" = "수동 트리거만";
+"schedule.manual_only.help" = "스케줄러를 건너뛰고 우클릭 또는 메뉴 막대에서만 실행됩니다";
+"tasklist.section.scheduled" = "예약됨";
+"tasklist.section.manual" = "수동";
+
+/* Repeat Types */
+"repeat.never" = "안 함";
+"repeat.every_minute" = "매분";
+"repeat.every_5_minutes" = "5분마다";
+"repeat.every_15_minutes" = "15분마다";
+"repeat.every_30_minutes" = "30분마다";
+"repeat.hourly" = "매시간";
+"repeat.daily" = "매일";
+"repeat.weekdays" = "평일";
+"repeat.weekends" = "주말";
+"repeat.weekly" = "매주";
+"repeat.biweekly" = "격주";
+"repeat.monthly" = "매월";
+"repeat.every_3_months" = "3개월마다";
+"repeat.every_6_months" = "6개월마다";
+"repeat.yearly" = "매년";
+"repeat.custom" = "사용자 지정";
+"repeat.unit.second" = "초";
+"repeat.unit.minute" = "분";
+"repeat.unit.hour" = "시간";
+"repeat.unit.day" = "일";
+"repeat.unit.week" = "주";
+"repeat.unit.month" = "월";
+"repeat.unit.year" = "년";
+"repeat.frequency" = "빈도";
+"repeat.every" = "매";
+"repeat.ok" = "확인";
+
+/* End Repeat Types */
+"end_repeat.never" = "안 함";
+"end_repeat.on_date" = "날짜 지정";
+"end_repeat.after_count" = "횟수 지정";
+
+/* Cron (legacy) */
+"cron.preset" = "프리셋";
+"cron.custom" = "사용자 지정...";
+"cron.every_10_seconds" = "10초마다";
+"cron.every_30_seconds" = "30초마다";
+"cron.fields.hint" = "5개 필드: 분 시 일 월 요일 — 맨 앞에 초를 붙인 6개 필드도 지원.";
+"cron.every_minute" = "매분";
+"cron.every_5_minutes" = "5분마다";
+"cron.every_15_minutes" = "15분마다";
+"cron.every_30_minutes" = "30분마다";
+"cron.every_hour" = "매시간";
+"cron.daily_midnight" = "매일 자정";
+"cron.daily_8am" = "매일 오전 8시";
+"cron.weekly_monday" = "월요일 오전 9시";
+"cron.monthly_first" = "매월 1일 자정";
+"cron.next_run" = "다음: %@";
+"cron.cannot_compute" = "계산 불가";
+"cron.expression.placeholder" = "분 시 일 월 요일";
+
+/* Execution Status */
+"status.running" = "실행 중";
+"status.success" = "성공";
+"status.failure" = "실패";
+"status.timeout" = "시간 초과";
+"status.cancelled" = "취소됨";
+
+/* Logs */
+"notification.duration" = "소요 시간:";
+"notification.success" = "성공적으로 완료됨";
+"notification.succeeded" = "성공";
+"notification.failed" = "실패";
+"notification.denied.title" = "알림 권한이 꺼져 있습니다";
+"notification.denied.message" = "Bear이 작업 결과를 알려드리려 하지만 시스템 설정에서 알림이 꺼져 있습니다. 작업 알림을 받으려면 다시 활성화해 주세요.";
+"notification.denied.open_settings" = "시스템 설정 열기";
+"notification.denied.later" = "나중에";
+
+/* Toast messages */
+"toast.task.started" = "\"%@\" 시작됨";
+"toast.task.stopped" = "\"%@\" 중지됨";
+"toast.task.restarted" = "\"%@\" 재시작됨";
+"toast.log.cleared" = "오래된 로그를 정리했습니다";
+
+/* Quit confirmation */
+"quit.confirm.title" = "Bear을 종료하시겠습니까?";
+"quit.confirm.message" = "%d개의 스크립트가 아직 실행 중입니다. 종료하면 즉시 종료됩니다:";
+"quit.confirm.cancel" = "취소";
+"quit.confirm.quit" = "종료";
+"quit.confirm.quit_plain" = "종료";
+"quit.confirm.hide" = "메뉴 막대로 숨기기";
+"quit.confirm.body" = "종료하면 모든 예약 작업이 더 이상 실행되지 않습니다.";
+
+/* Live log file (manual tasks) */
+"settings.logs.streaming" = "실시간 로그 파일";
+"settings.logs.stream_to_file" = "수동 작업 출력을 파일로 스트리밍";
+"settings.logs.stream_to_file.hint" = "각 수동 작업의 가장 최근 실행 내용이 ~/Library/Logs/Bear/<task-name>.log에 기록되어 터미널에서 tail -f로 확인하거나 Console.app에서 열 수 있습니다. 새로 실행할 때마다 이전 내용을 덮어씁니다.";
+"settings.logs.reveal_directory" = "Finder에서 보기";
+"task.detail.live_log_file" = "실시간 로그 파일";
+"task.detail.live_log.reveal" = "Finder에서 보기";
+"task.detail.live_log.console" = "콘솔에서 열기";
+"task.detail.live_log.copy_path" = "경로 복사";
+"task.detail.live_log.copied" = "경로가 복사되었습니다";
+"task.detail.live_log.empty_hint" = "이 작업이 처음 실행될 때 파일이 생성됩니다.";
+"task.detail.elapsed" = "실행 시간";
+
+"log.title" = "실행 로그";
+"log.count_suffix" = "건";
+"log.select.title" = "로그 선택";
+"log.select.description" = "사이드바에서 로그 항목을 선택하여 세부 정보를 확인하세요";
+"log.empty.title" = "로그가 없습니다";
+"log.empty.description" = "작업을 실행하면 실행 로그가 생성됩니다.";
+"log.filter.all" = "전체";
+"log.detail.title" = "실행 세부 정보";
+"log.detail.trigger" = "트리거";
+"log.detail.trigger.manual" = "수동";
+"log.detail.trigger.schedule" = "예약";
+"log.detail.trigger.launch" = "시작";
+"log.detail.exit_code" = "종료 코드";
+"log.detail.duration" = "소요 시간";
+"log.detail.duration_ms" = "%d ms";
+"log.detail.finished" = "완료 시각";
+"log.detail.status" = "상태";
+"log.detail.timeout_notice" = "제한 시간(%d초)에 도달하여 스크립트가 강제 종료되었습니다";
+"log.detail.timeout_notice_generic" = "스크립트가 시간 초과되어 강제 종료되었습니다";
+"log.detail.sudo_notice" = "스크립트의 sudo가 비밀번호 입력을 요구하지만, 백그라운드 작업에는 입력할 터미널이 없습니다";
+"log.detail.sudo_notice_fix" = "해결 방법: sudo visudo를 실행하여 해당 명령에 NOPASSWD 규칙을 추가한 뒤 작업을 다시 실행하세요";
+"log.close" = "닫기";
+"log.detail.stdout" = "표준 출력";
+"log.detail.stderr" = "오류 출력";
+"log.detail.output" = "출력";
+"log.export" = "내보내기";
+"log.export.selected" = "선택 항목 내보내기";
+"log.export.all" = "전체 내보내기";
+"log.export.title" = "로그 내보내기";
+"log.unknown_task" = "알 수 없는 작업";
+"log.delete.menu_one" = "로그 삭제";
+"log.delete.menu_many" = "로그 %d개 삭제";
+"log.delete.title" = "삭제 확인";
+"log.delete.message_one" = "이 로그를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.";
+"log.delete.message_many" = "이 로그 %d개를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.";
+"log.delete.cancel" = "취소";
+"log.delete.confirm" = "삭제";
+
+/* Settings */
+"settings.general" = "일반";
+"settings.appearance" = "외관";
+"settings.appearance.system" = "시스템";
+"settings.appearance.light" = "라이트";
+"settings.appearance.dark" = "다크";
+"settings.general.language" = "언어";
+"settings.general.language.section" = "언어";
+"settings.general.language.restart_hint" = "언어 변경은 대부분의 UI 요소에 즉시 적용됩니다.";
+"settings.general.startup" = "시작";
+"settings.general.launch_at_login" = "로그인 시 실행";
+"settings.general.launch_at_login.failed" = "로그인 항목을 변경할 수 없음";
+"settings.general.launch_at_login.approval" = "시스템 설정 → 일반 → 로그인 항목에서 Bear을 승인해야 합니다. 설정은 꺼진 상태로 유지됩니다.";
+"settings.general.show_menubar_icon" = "메뉴 막대 아이콘 표시";
+"settings.general.defaults" = "기본값";
+"settings.general.default_shell" = "기본 셸";
+"settings.general.default_timeout" = "기본 시간 제한";
+"settings.general.seconds" = "초";
+
+"settings.notifications" = "알림";
+"settings.notifications.section" = "알림 설정";
+"settings.notifications.enable" = "알림 활성화";
+"settings.notifications.on_success" = "작업 성공 시 알림";
+"settings.notifications.on_failure" = "작업 실패 시 알림";
+"settings.notifications.hint" = "전역 스위치입니다. 비활성화하면 개별 작업에서 알림이 활성화되어 있어도 알림이 전송되지 않습니다.";
+
+/* Backup */
+"settings.backup" = "백업";
+"settings.backup.section" = "자동 백업";
+"settings.backup.enable" = "예약 백업 활성화";
+"settings.backup.frequency" = "백업 주기";
+"settings.backup.frequency.1h" = "매시간";
+"settings.backup.frequency.6h" = "6시간마다";
+"settings.backup.frequency.12h" = "12시간마다";
+"settings.backup.frequency.24h" = "24시간마다";
+"settings.backup.max_count" = "최대 백업 수";
+"settings.backup.directory" = "백업 디렉토리";
+"settings.backup.choose_directory" = "선택...";
+"settings.backup.backup_now" = "지금 백업";
+"settings.backup.open_directory" = "Finder에서 열기";
+"settings.backup.list" = "백업 목록";
+"settings.backup.no_backups" = "아직 백업이 없습니다";
+"settings.backup.restore" = "복원";
+"settings.backup.restore_confirm.title" = "백업에서 복원하시겠습니까?";
+"settings.backup.restore_confirm.message" = "실행 중인 스크립트를 중지하고 현재 데이터베이스를 이 백업으로 교체합니다. 일부 백업은 앱을 다시 시작해야 합니다.";
+"settings.backup.restore_confirm.cancel" = "취소";
+"settings.backup.restore_confirm.confirm" = "복원";
+"settings.backup.restore_success" = "복원 성공";
+"settings.backup.restore_success.message" = "데이터베이스가 복원되었습니다. 앱이 재시작됩니다.";
+"settings.backup.restore_failed" = "복원 실패";
+"settings.backup.restore_failed.message" = "이 백업에서 복원하지 못했습니다. 백업 파일이 손상되었을 수 있습니다.";
+"settings.backup.delete_confirm.title" = "백업을 삭제하시겠습니까?";
+"settings.backup.delete_confirm.message" = "이 백업이 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.";
+"settings.backup.success" = "백업 성공";
+"settings.backup.success.message" = "데이터베이스가 성공적으로 백업되었습니다.";
+"settings.backup.success.no_change.message" = "마지막 백업 이후 변경 사항이 없습니다. 가장 최근 스냅샷이 여전히 유효하며 새 파일은 생성되지 않았습니다.";
+"settings.backup.last_backup" = "마지막 백업";
+"settings.backup.next_backup" = "다음 백업";
+"settings.backup.tasks_count" = "%d개 작업";
+"settings.backup.format.legacy" = "기존 형식";
+"settings.backup.skipped.title" = "백업 건너뜀";
+"settings.backup.restoring" = "복원 중...";
+
+"settings.logs" = "로그";
+"settings.logs.section" = "로그 관리";
+"settings.logs.retention" = "보관 기간";
+"settings.logs.retention.days" = "일";
+"settings.logs.cleanup" = "오래된 로그 정리";
+"settings.logs.cleanup.confirm.title" = "오래된 로그를 정리하시겠습니까?";
+"settings.logs.cleanup.confirm.message" = "%d일보다 오래된 모든 실행 로그가 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.";
+"settings.logs.cleanup.cancel" = "취소";
+"settings.logs.cleanup.confirm" = "정리";
+"settings.logs.cleanup.result.title" = "정리 완료";
+"settings.logs.cleanup.result.message" = "%d개의 오래된 실행 로그를 삭제했습니다.";
+
+"settings.updates" = "업데이트";
+"settings.updates.section" = "자동 업데이트";
+"settings.updates.auto_check" = "자동으로 업데이트 확인";
+"settings.updates.frequency" = "확인 주기";
+"settings.updates.frequency.12h" = "12시간마다";
+"settings.updates.frequency.24h" = "24시간마다";
+"settings.updates.frequency.3d" = "3일마다";
+"settings.updates.frequency.1w" = "매주";
+"settings.updates.check_now" = "지금 확인";
+"settings.updates.new_version" = "새 버전 사용 가능: %@";
+
+"settings.about" = "정보";
+"settings.about.section" = "Bear 정보";
+"settings.about.version" = "버전";
+"settings.about.build" = "빌드";
+"settings.about.github" = "GitHub 저장소";
+"settings.about.issues" = "문제 보고";
+"settings.about.copyright" = "© 2026 iuxt. GPL-3.0 라이선스.";
+"settings.about.description" = "예약 작업을 관리하는 네이티브 macOS 앱. crontab도, launchd도 필요 없이 Bear 하나면 됩니다.";
+
+/* Commands */
+"command.about" = "Bear에 대하여";
+"command.check_updates" = "업데이트 확인...";
+"command.new_task" = "새 작업";
+"command.import" = "작업 가져오기...";
+"command.export" = "작업 내보내기...";
+"command.task_menu" = "작업";
+"command.run_selected" = "선택한 작업 실행";
+"command.stop_task" = "작업 중지";
+"command.toggle_enabled" = "활성/비활성 전환";
+"command.delete_task" = "작업 삭제";
+"command.show_logs" = "로그 보기";
+"command.refresh" = "새로고침";
+"command.github_home" = "GitHub 저장소";
+"command.report_issue" = "문제 보고";
+
+/* Clear Logs Confirmation */
+"clear_logs.title" = "로그 지우기";
+"clear_logs.message" = "「%@」의 모든 로그 파일 내용을 비우시겠습니까? 파일, 실행 기록, 실행 횟수는 유지됩니다. 실행 중인 작업은 새 로그를 계속 기록합니다. 이 작업은 취소할 수 없습니다.";
+"clear_logs.scheduled.message" = "「%@」의 완료된 로그 파일과 최근 실행 기록을 삭제하시겠습니까? 누적 실행 횟수는 유지됩니다. 실행 중인 기록은 유지되며 파일을 비운 뒤 새 출력을 계속 기록합니다. 이 작업은 취소할 수 없습니다.";
+"clear_logs.cancel" = "취소";
+"clear_logs.confirm" = "지우기";
+
+/* Delete Confirmation */
+"delete.title" = "삭제 확인";
+"delete.message" = "\"%@\"을(를) 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.";
+"delete.cancel" = "취소";
+"delete.confirm" = "삭제";
+
+/* Crontab Import */
+"command.import_crontab" = "시스템 crontab에서 가져오기...";
+"crontab.import.title" = "crontab에서 가져오기";
+"crontab.import.description" = "Bear 작업으로 가져올 crontab 항목을 선택하세요.";
+"crontab.import.empty" = "crontab 항목 없음";
+"crontab.import.empty_description" = "시스템 crontab에서 활성 항목을 찾을 수 없습니다.";
+"crontab.import.select_all" = "전체 선택";
+"crontab.import.action" = "선택 항목 가져오기";
+"crontab.import.success" = "%d개의 작업을 성공적으로 가져왔습니다.";
+"crontab.import.done" = "완료";
+"crontab.comment.title" = "가져온 항목을 주석 처리할까요?";
+"crontab.comment.message" = "가져온 항목은 중복 실행을 방지하기 위해 시스템 crontab에서 주석 처리됩니다(삭제되지 않음).";
+"crontab.comment.yes" = "주석 처리";
+"crontab.comment.no" = "유지";
+
+/* Update Dialog */
+"update.available.title" = "Bear의 새 버전이 있습니다!";
+"update.available.message" = "Bear %@을(를) 사용할 수 있습니다 — 현재 버전은 %@입니다. 지금 다운로드하시겠습니까?";
+"update.skip" = "이 버전 건너뛰기";
+"update.remind_later" = "나중에 알림";
+"update.install" = "업데이트 설치";
+"update.downloading.title" = "Bear 업데이트 중";
+"update.downloading" = "업데이트 다운로드 중...";
+"update.ready" = "설치 준비 완료";
+"update.install_restart" = "설치 후 재시작";
+"update.cancel" = "취소";
+"update.check_failed" = "업데이트 확인 실패";
+"update.check_failed.hint" = "업데이트 서버에 연결할 수 없습니다. 네트워크 연결을 확인하고 다시 시도하세요.";
+"update.no_updates" = "최신 버전입니다!";
+"update.no_updates.message" = "Bear %@은(는) 최신 버전입니다.";
+"update.download_error" = "다운로드 실패";
+"update.dmg_error" = "업데이트 실패";
+"update.dmg_error.message" = "다운로드한 디스크 이미지가 손상되었습니다. 업데이트를 다시 다운로드해 주세요.";
+"update.save_failed.title" = "데이터를 저장할 수 없습니다";
+"update.save_failed.message" = "업데이트 전에 최근 변경 사항을 저장하지 못했습니다: %@\n\n계속 진행하면 저장되지 않은 데이터가 있는 상태로 업데이트가 설치될 수 있습니다.";
+"update.save_failed.continue" = "계속 업데이트";
+"update.save_failed.cancel" = "취소";
+
+"error.save_failed.title" = "저장할 수 없습니다";
+"error.save_failed.message" = "변경 사항을 저장하는 중 오류가 발생했습니다:\n%@";
+"error.export_failed.title" = "내보내기 실패";
+"error.export_failed.message" = "내보내기 파일을 쓸 수 없습니다:\n%@";
+"error.import_failed.title" = "가져오기 실패";
+"error.import_read_failed" = "선택한 파일을 읽을 수 없습니다:\n%@";
+"error.import_decode_failed" = "이 파일은 유효한 Bear 내보내기 파일이 아닌 것 같습니다:\n%@";
+"error.import_save_failed" = "가져온 작업을 저장할 수 없습니다:\n%@";
+"error.delete_failed.title" = "삭제할 수 없습니다";
+"error.delete_failed.message" = "항목이 제거되었지만 변경 사항을 저장하지 못했습니다. 재시작 후 다시 나타날 수 있습니다.\n\n%@";
+
+/* Cron Human Readable */
+"cron.human.every_minute" = "매분";
+"cron.human.every_hour" = "매시간";
+"cron.human.daily_midnight" = "매일 자정";
+"cron.human.weekly_sunday" = "일요일 자정";
+"cron.human.monthly_first" = "매월 1일 자정";
+"recovery.title" = "데이터베이스 오류";
+"recovery.message" = "데이터베이스를 열 수 없습니다. 데이터 파일은 보존되었습니다. 설정에서 백업을 복원하거나 데이터베이스 파일을 직접 찾을 수 있습니다.";
+"recovery.open_settings" = "설정 열기";
+"recovery.open_folder" = "데이터베이스 파일 보기";
+
+/* Action Toast (Run/Stop banners) */
+"toast.action.started" = "시작됨";
+"toast.action.stopped" = "중지됨";
+
+/* Time */
+/* Background programs */
+"task.mode" = "Task Type";
+"task.mode.scheduled" = "Scheduled";
+"task.mode.manual" = "Manual";
+"task.mode.background" = "Background";
+"task.mode.scheduled.help" = "Run this command on a date, interval, or cron schedule.";
+"task.mode.background.help" = "Manage a long-running command with auto-start, restart supervision, and rotating output logs.";
+"schedule.background_service" = "Background Program";
+"tasklist.section.background" = "BACKGROUND PROGRAMS";
+"service.lifecycle" = "Lifecycle";
+"service.auto_start" = "로그인 시 자동 시작";
+"service.auto_start.help" = "Bear의 로그인 항목을 활성화하여 로그인 시 이 프로세스를 시작합니다. 끄더라도 현재 프로세스는 중지되지 않습니다.";
+"service.stopped" = "중지됨";
+"service.waiting_restart" = "재시작 대기 중";
+"service.restart_policy" = "Restart Policy";
+"service.restart.never" = "Never";
+"service.restart.on_failure" = "On Failure";
+"service.restart.always" = "Always";
+"service.restart_delay" = "Restart Delay";
+"service.timeout.help" = "Background programs have no timeout and run until stopped or exited.";
+"service.log" = "Output Log";
+"service.log.enabled" = "Write stdout and stderr to file";
+"service.log.path" = "Log path (leave empty for default)";
+"service.log.max_size" = "Maximum File Size";
+"service.log.rotation_count" = "Archived Files";
+"service.log.help" = "When the active log reaches the size limit, it becomes .1 and older files move to .2, .3, and so on.";
+"common.yes" = "Yes";
+"common.no" = "No";
+
+"time.just_now" = "방금";
+
+"crontab.read_failed" = "crontab을 읽을 수 없습니다. 권한을 확인하고 이 창을 다시 여세요.";
+"crontab.comment.failed" = "작업을 가져왔지만 crontab을 업데이트할 수 없습니다. 중복 실행을 방지하려면 현재 항목을 확인하세요.";
+"service.log.invalid" = "일반 로그 파일을 선택하거나 새 파일 경로를 입력하세요.";
+"editor.deleted" = "이 작업은 삭제되었습니다. 초안을 새 작업으로 저장할까요?";
+"editor.save_new" = "새 작업으로 저장";
+"task.detail.log_directory" = "로그 폴더";
+"clear_logs.failed.title" = "로그를 지울 수 없음";
+"clear_logs.failed.message" = "로그 파일을 지울 수 없습니다: %@";

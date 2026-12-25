@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import TaskTickApp
+@testable import BearApp
 
 @Suite("Rotating file output")
 struct LogFileWriterTests {

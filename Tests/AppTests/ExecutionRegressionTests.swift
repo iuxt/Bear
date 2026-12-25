@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("Scheduling and execution regressions")
 struct ExecutionRegressionTests {
@@ -61,7 +61,7 @@ struct ExecutionRegressionTests {
             return true
         }
         #expect(ok)
-        #expect(result == "MODE=a\n@daily ./sync\nMODE=b\n# [TaskTick imported]   @daily ./sync\n")
+        #expect(result == "MODE=a\n@daily ./sync\nMODE=b\n# [Bear imported]   @daily ./sync\n")
     }
 
     @Test("Cron rejects all empty list items", arguments: [",", ",1", "1,", "1,,2", ",,"])

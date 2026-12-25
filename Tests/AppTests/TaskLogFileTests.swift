@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("Task log files", .serialized)
 @MainActor
@@ -299,7 +299,7 @@ struct TaskLogFileTests {
         let container = try memoryContainer()
         let context = container.mainContext
         let task = makeTask(script: """
-        printf 'before\\n@tasktick:notify stale'
+        printf 'before\\n@bear:notify stale'
         printf 'error-before\\n' >&2
         while [ ! -f \(ScriptExecutor.singleQuoted(release.path)) ]; do /bin/sleep 0.05; done
         printf 'after\\n'
@@ -388,9 +388,9 @@ struct TaskLogFileTests {
         let context = container.mainContext
         let task = makeTask(script: "echo never")
         if preparationFailure {
-            task.scriptFilePath = "/nonexistent/tasktick-\(UUID().uuidString).sh"
+            task.scriptFilePath = "/nonexistent/bear-\(UUID().uuidString).sh"
         } else {
-            task.shell = "/nonexistent/tasktick-shell"
+            task.shell = "/nonexistent/bear-shell"
         }
         context.insert(task)
         defer { removeFiles(for: task) }

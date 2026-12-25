@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// An orange banner explaining that a run was killed by the task timeout.
 /// Shown in log detail views when a log's status is `.timeout`.

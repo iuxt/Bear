@@ -1,5 +1,5 @@
 import Foundation
-import TaskTickCore
+import BearCore
 
 /// One execution's stop reason, shared by the UI and its process worker.
 /// First reason wins, so Stop cannot relabel an already-expired deadline.

@@ -1,8 +1,8 @@
 import Testing
 import Foundation
 import SwiftData
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("ScriptExecutor Tests")
 struct ScriptExecutorTests {
@@ -437,7 +437,7 @@ struct ScriptExecutorTests {
     @MainActor
     func bashSourceSurvivesFileExecution() throws {
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tasktick-bash-source-\(UUID().uuidString)")
+            .appendingPathComponent("bear-bash-source-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
@@ -494,7 +494,7 @@ struct ScriptExecutorTests {
     @MainActor
     func pythonFileRunsEndToEnd() throws {
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tasktick-shebang-\(UUID().uuidString)")
+            .appendingPathComponent("bear-shebang-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 

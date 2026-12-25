@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// AppKit pull-down used for the log "Export" toolbar control.
 ///

@@ -19,10 +19,11 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_SCRIPT = ROOT / "scripts/version.py"
-DEFAULT_IMAGE = "registry.cn-hangzhou.aliyuncs.com/iuxt/tasktick"
-SITE_BASE = "https://iuxt.github.io/TaskTick/"
+DEFAULT_IMAGE = "registry.cn-hangzhou.aliyuncs.com/iuxt/bear"
+SITE_BASE = "https://iuxt.github.io/Bear/"
 SITE_OUTPUT = ROOT / "website/public"
 INSTALL_ROOT = Path("/Applications")
+BUNDLE_ID = "iuxt.bear"
 MACOS_DEPLOYMENT_TARGET = "14.0"
 MIN_MACOS_SDK = 26
 
@@ -52,7 +53,7 @@ def docker_build(version, args):
     platforms = args.platform
     if platforms is None:
         platforms = "linux/amd64,linux/arm64" if args.push else local_platform()
-    print(f"Building TaskTick {version} for {platforms}", flush=True)
+    print(f"Building Bear {version} for {platforms}", flush=True)
     run(
         "docker", "buildx", "build",
         "--file", "website/Dockerfile",
@@ -82,21 +83,21 @@ def package_icon(resources, minimum_version):
 
 def package_app(bundle, binary_dir, version, build_number):
     contents = bundle / "Contents"
-    executable = contents / "MacOS/TaskTick"
+    executable = contents / "MacOS/Bear"
     executable.parent.mkdir(parents=True)
     resources = contents / "Resources"
     resources.mkdir()
-    shutil.copy2(binary_dir / "TaskTickApp", executable)
+    shutil.copy2(binary_dir / "BearApp", executable)
     for resource_bundle in binary_dir.glob("*.bundle"):
         shutil.copytree(resource_bundle, resources / resource_bundle.name, symlinks=True)
     info = {
-        "CFBundleName": "TaskTick",
-        "CFBundleDisplayName": "TaskTick",
-        "CFBundleIdentifier": "com.iuxt.TaskTick",
+        "CFBundleName": "Bear",
+        "CFBundleDisplayName": "Bear",
+        "CFBundleIdentifier": BUNDLE_ID,
         "CFBundleVersion": build_number,
         "CFBundleShortVersionString": version,
         "CFBundlePackageType": "APPL",
-        "CFBundleExecutable": "TaskTick",
+        "CFBundleExecutable": "Bear",
         "CFBundleDevelopmentRegion": "en",
         "CFBundleInfoDictionaryVersion": "6.0",
         "LSMinimumSystemVersion": MACOS_DEPLOYMENT_TARGET,
@@ -128,8 +129,8 @@ def verify_macos_versions(executable, sdk):
 def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, identity=None, env=None):
     sdk = output("xcrun", "--sdk", "macosx", "--show-sdk-version", env=env)
     if int(sdk.split(".")[0]) < MIN_MACOS_SDK:
-        raise ValueError(f"TaskTick requires macOS SDK {MIN_MACOS_SDK} or newer, found {sdk}")
-    command = ["swift", "build", "--configuration", "release", "--product", "TaskTickApp",
+        raise ValueError(f"Bear requires macOS SDK {MIN_MACOS_SDK} or newer, found {sdk}")
+    command = ["swift", "build", "--configuration", "release", "--product", "BearApp",
                "--build-path", build_dir]
     # Swift Build can record the deployment target as the SDK, which makes
     # macOS use the legacy menu bar window appearance even on a new OS.
@@ -139,7 +140,7 @@ def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, iden
         command.extend(("--arch", arch))
     run(*command, env=env)
     binary_dir = Path(output(*command, "--show-bin-path", env=env))
-    verify_macos_versions(binary_dir / "TaskTickApp", sdk)
+    verify_macos_versions(binary_dir / "BearApp", sdk)
     package_app(bundle, binary_dir, version, build_number)
 
     signing_options = ("--options", "runtime", "--timestamp") if identity else ()
@@ -147,14 +148,15 @@ def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, iden
     run("codesign", "--verify", "--deep", "--strict", bundle)
 
 
-def stop_local_app():
+def stop_local_app(destination):
     # SIGTERM lets the app shut down child processes and save before replacement.
-    match = ("-x", "-u", str(os.geteuid()), "TaskTick|TaskTickApp")
+    executable = destination / "Contents/MacOS/Bear"
+    match = ("-f", "-u", str(os.geteuid()), "^" + re.escape(str(executable)) + r"([[:space:]]|$)")
     stopped = subprocess.run(("pkill", "-TERM", *match), cwd=ROOT).returncode
     if stopped == 1:
         return
     if stopped:
-        raise OSError("Could not stop the running TaskTick app")
+        raise OSError("Could not stop the running Bear app")
 
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
@@ -162,18 +164,18 @@ def stop_local_app():
         if running == 1:
             return
         if running:
-            raise OSError("Could not check whether TaskTick has stopped")
+            raise OSError("Could not check whether Bear has stopped")
         time.sleep(0.1)
-    raise OSError("TaskTick did not stop within 15 seconds")
+    raise OSError("Bear did not stop within 15 seconds")
 
 
 def install_app(bundle):
-    destination = INSTALL_ROOT / "TaskTick.app"
+    destination = INSTALL_ROOT / "Bear.app"
     admin = () if os.access(INSTALL_ROOT, os.W_OK) else ("sudo",)
     if admin:
         run(*admin, "-v")
 
-    staging = Path(output(*admin, "mktemp", "-d", INSTALL_ROOT / ".TaskTick-install.XXXXXX"))
+    staging = Path(output(*admin, "mktemp", "-d", INSTALL_ROOT / ".Bear-install.XXXXXX"))
     staged_app = staging / destination.name
     backup = staging / "Previous.app"
     keep_backup = False
@@ -181,8 +183,12 @@ def install_app(bundle):
         run(*admin, "chmod", "755", staging)
         run(*admin, "ditto", bundle, staged_app)
         run("codesign", "--verify", "--deep", "--strict", staged_app)
-        stop_local_app()
         if os.path.lexists(destination):
+            # A different application may also be installed as Bear.app.
+            with (destination / "Contents/Info.plist").open("rb") as existing:
+                if destination.is_symlink() or plistlib.load(existing).get("CFBundleIdentifier") != BUNDLE_ID:
+                    raise OSError(f"Another application occupies {destination}")
+            stop_local_app(destination)
             run(*admin, "mv", destination, backup)
         run(*admin, "mv", staged_app, destination)
     except BaseException:
@@ -206,13 +212,13 @@ def install_app(bundle):
 
 def macos_install(version):
     if sys.platform != "darwin":
-        raise ValueError("Installing TaskTick requires macOS and Xcode")
-    with tempfile.TemporaryDirectory(prefix="tasktick-install-") as temporary:
+        raise ValueError("Installing Bear requires macOS and Xcode")
+    with tempfile.TemporaryDirectory(prefix="bear-install-") as temporary:
         work = Path(temporary)
         scratch = work / "tmp"
         scratch.mkdir()
         env = {**os.environ, "TMPDIR": str(scratch)}
-        bundle = work / "TaskTick.app"
+        bundle = work / "Bear.app"
         build_macos_app(bundle, work / "build", version, datetime.now().strftime("%Y%m%d%H%M%S"), env=env)
         destination = install_app(bundle)
     run("open", destination)
@@ -260,7 +266,7 @@ def macos_release(version, ad_hoc):
     with tempfile.TemporaryDirectory(prefix="package-", dir=release_dir) as temporary:
         staging = Path(temporary)
         for arch in ("arm64", "x86_64"):
-            bundle = staging / arch / "TaskTick.app"
+            bundle = staging / arch / "Bear.app"
             build_macos_app(bundle, release_dir / arch / "build", version, build_number, arch=arch, identity=identity)
             if identity:
                 archive = staging / f"notarization-{arch}.zip"
@@ -268,8 +274,8 @@ def macos_release(version, ad_hoc):
                 notarize(archive, bundle, auth, "--type", "execute", "--verbose=2")
 
             (bundle.parent / "Applications").symlink_to("/Applications")
-            dmg = staging / f"TaskTick-{version}-{arch}.dmg"
-            run("hdiutil", "create", "-volname", "TaskTick", "-srcfolder", bundle.parent,
+            dmg = staging / f"Bear-{version}-{arch}.dmg"
+            run("hdiutil", "create", "-volname", "Bear", "-srcfolder", bundle.parent,
                 "-format", "UDZO", dmg, "-quiet")
             if identity:
                 run("codesign", "--force", "--timestamp", "--sign", identity, dmg)
@@ -312,10 +318,10 @@ def check_website():
             target = urlsplit(urljoin(source_url, link))
             if target.netloc != 'iuxt.github.io':
                 continue
-            if not target.path.startswith('/TaskTick/'):
+            if not target.path.startswith('/Bear/'):
                 errors.append(f'{source.name}: link escapes project path: {link}')
                 continue
-            local = SITE_OUTPUT / unquote(target.path.removeprefix('/TaskTick/'))
+            local = SITE_OUTPUT / unquote(target.path.removeprefix('/Bear/'))
             if local.is_dir():
                 local /= 'index.html'
             if not local.is_file():
@@ -328,10 +334,10 @@ def check_website():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the TaskTick website image or macOS release artifacts.")
+    parser = argparse.ArgumentParser(description="Build the Bear website image or macOS release artifacts.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--macos-release", action="store_true", help="build DMGs for both macOS architectures")
-    modes.add_argument("--install-macos", action="store_true", help="build, install, and open TaskTick on this Mac")
+    modes.add_argument("--install-macos", action="store_true", help="build, install, and open Bear on this Mac")
     modes.add_argument("--check-website", action="store_true", help="validate the generated Hugo website")
     parser.add_argument("--push", action="store_true", help="push the website image to the registry")
     parser.add_argument("--platform", metavar="LIST", help="comma-separated Docker target platforms")

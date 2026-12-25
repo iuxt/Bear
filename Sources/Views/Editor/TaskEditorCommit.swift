@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Stage edits off-context. Undo only editor-owned values on failure so a
 /// concurrent run or pending edits to other tasks are never rolled back.

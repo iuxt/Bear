@@ -1,7 +1,7 @@
 import Testing
 import AppKit
 import Foundation
-@testable import TaskTickApp
+@testable import BearApp
 
 /// The settings tab bar silently collapses into a "»" overflow menu when its
 /// items don't fit the window — no crash, no warning, the tabs are just gone.
@@ -25,7 +25,7 @@ struct SettingsWindowWidthTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/TaskTickCore/Localization")
+            .appendingPathComponent("Sources/BearCore/Localization")
     }
 
     /// (language, titles) for every shipped `.lproj`, in tab-bar order.

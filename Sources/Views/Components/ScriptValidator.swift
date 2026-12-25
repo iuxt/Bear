@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// Reusable script validation result type and runner.
 enum ScriptValidationResult {

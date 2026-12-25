@@ -1,13 +1,13 @@
 import Foundation
 import SwiftData
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("Background Service Auto-Start Tests")
 @MainActor
 struct ServiceAutoStartTests {
-    @Test("Opening TaskTick starts services only when both auto-start settings are enabled",
+    @Test("Opening Bear starts services only when both auto-start settings are enabled",
           arguments: [true, false], [true, false])
     func startupRespectsAutoStart(_ loginEnabled: Bool, _ serviceEnabled: Bool) async throws {
         let container = try memoryContainer()
@@ -30,7 +30,7 @@ struct ServiceAutoStartTests {
         scheduler.start()
 
         // Exercise the actual delayed app-launch sweep, including the case
-        // where the UI shows off solely because TaskTick's login item is off.
+        // where the UI shows off solely because Bear's login item is off.
         try await Task.sleep(for: .milliseconds(3500))
         if loginEnabled && serviceEnabled {
             try await waitUntil { executor.runningProcesses[task.id] != nil }
@@ -95,7 +95,7 @@ struct ServiceAutoStartTests {
         #expect(stored.isEnabled, "Manual runs must retain restart supervision")
         #expect(stored.nextRunAt == nil)
         #expect(stored.executionLogs.isEmpty, "Changing auto-start must not execute the service")
-        #expect(loginRequests == (enabled ? 1 : 0), "Turning off one service must not change TaskTick’s login item")
+        #expect(loginRequests == (enabled ? 1 : 0), "Turning off one service must not change Bear’s login item")
     }
 
     @Test("Failed login-item registration preserves the service settings")

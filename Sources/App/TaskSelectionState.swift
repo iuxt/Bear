@@ -1,5 +1,5 @@
 import Combine
-import TaskTickCore
+import BearCore
 
 /// App-wide selection shared by the main window and menu commands. Keeping the
 /// selected model in one observable object lets CommandMenu actions operate on

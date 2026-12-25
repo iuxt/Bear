@@ -1,9 +1,9 @@
 import Foundation
 import Darwin
-import TaskTickCore
+import BearCore
 
 /// Streams a single running script's stdout/stderr to a plain-text log file
-/// under `~/Library/Logs/TaskTick/`. Designed for the manual-script /
+/// under `~/Library/Logs/Bear/`. Designed for the manual-script /
 /// dev-server scenario where the user wants `tail -f` from a terminal or
 /// drag the file into Console.app.
 ///
@@ -14,7 +14,7 @@ final class LogFileWriter: @unchecked Sendable {
     let fileURL: URL
     private let customOwner: UUID?
     private var handle: FileHandle?
-    private let queue = DispatchQueue(label: "com.iuxt.tasktick.logwriter")
+    private let queue = DispatchQueue(label: "iuxt.bear.logwriter")
     private let maximumBytes: Int64
     private let rotationCount: Int
     private let truncateAtLimit: Bool
@@ -156,7 +156,7 @@ final class LogFileWriter: @unchecked Sendable {
         }
     }
 
-    private static let ownerAttribute = "com.iuxt.TaskTick.logOwner"
+    private static let ownerAttribute = "iuxt.bear.logOwner"
 
     static func validDestination(_ url: URL) -> Bool {
         var info = stat()
@@ -301,10 +301,10 @@ final class LogFileWriter: @unchecked Sendable {
 
     // MARK: - Static helpers
 
-    /// `~/Library/Logs/TaskTick/<bundle-id>/`. Returns nil only if the user's
+    /// `~/Library/Logs/Bear/<bundle-id>/`. Returns nil only if the user's
     /// Library directory itself can't be located or created — extremely rare.
     /// Bundle-ID subdir keeps dev / release log files isolated. Pre-bundle-ID
-    /// logs at `~/Library/Logs/TaskTick/<slug>.log` are orphaned; acceptable
+    /// logs at `~/Library/Logs/Bear/<slug>.log` are orphaned; acceptable
     /// per the comment above that log files are ephemeral.
     static func logsDirectory() -> URL? {
         let fm = FileManager.default
@@ -315,7 +315,7 @@ final class LogFileWriter: @unchecked Sendable {
             create: true
         ) else { return nil }
         let bundleId = BundleContext.bundleID
-        let dir = lib.appendingPathComponent("Logs/TaskTick/\(bundleId)", isDirectory: true)
+        let dir = lib.appendingPathComponent("Logs/Bear/\(bundleId)", isDirectory: true)
         do {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             return dir

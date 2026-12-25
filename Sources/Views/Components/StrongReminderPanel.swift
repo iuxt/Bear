@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// A floating panel that displays full script output for strong reminders.
 /// User must click "OK" to dismiss.
@@ -51,7 +51,7 @@ final class StrongReminderPanel {
         panel.level = .floating
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
-        panel.title = "TaskTick\(L10n.tr("editor.strong_reminder_short")) - \(taskName)"
+        panel.title = "Bear\(L10n.tr("editor.strong_reminder_short")) - \(taskName)"
         panel.animationBehavior = .utilityWindow
 
         // Position near top-right of screen

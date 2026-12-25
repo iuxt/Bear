@@ -2,23 +2,23 @@
 
 ## Goal
 
-Let a running script emit **TaskTick-branded native notifications at any point
+Let a running script emit **Bear-branded native notifications at any point
 during its execution**, as many as it wants, driven by the script's own logic.
 
 Today a script can only get notifications two ways, neither of which fits a
 "notify mid-run, conditionally" need:
 
-1. **TaskTick's own completion notification** (`ScriptExecutor.swift:247-276`):
+1. **Bear's own completion notification** (`ScriptExecutor.swift:247-276`):
    fires exactly once, *after* the script finishes, body = first meaningful
    stdout line. Cannot express "an update was detected" because that decision
    happens mid-run.
 2. **`osascript display notification` from inside the script**: works and can
    fire mid-run, but the banner is attributed to **Script Editor** (not
-   TaskTick), and if the task's built-in success/failure notification is also
+   Bear), and if the task's built-in success/failure notification is also
    on, the user gets duplicate banners from two different apps.
 
 This feature adds a first-class convention: the script prints a **sentinel
-line** to stdout; TaskTick detects it on the live output stream and fires a
+line** to stdout; Bear detects it on the live output stream and fires a
 native notification through its own `NotificationManager`. Any script that can
 print a line can use it.
 
@@ -29,10 +29,10 @@ print a line can use it.
 - **Grammar** (the spec users will write in scripts):
 
   ```
-  @tasktick:notify {"title":"检测到更新","body":"正在下载 v5.5.2"}
+  @bear:notify {"title":"检测到更新","body":"正在下载 v5.5.2"}
   ```
 
-  - Prefix `@tasktick:notify` at line start (leading whitespace allowed,
+  - Prefix `@bear:notify` at line start (leading whitespace allowed,
     case-sensitive), followed by a single JSON object.
   - `title`: **required, non-empty string**.
   - `body`: optional string.
@@ -69,10 +69,10 @@ logFileWriter?.append(data)       // ~/Library/Logs tee file
 batcher.appendStdout(data)        // IOBatcher -> LiveOutputManager (live view)
 ```
 
-### New: `NotificationDirectiveScanner` (in `TaskTickCore`)
+### New: `NotificationDirectiveScanner` (in `BearCore`)
 
 A stateful, line-buffering parser, instantiated once per execution (like
-`outputBuffer` / `batcher`). Lives in `TaskTickCore` so its parsing logic is
+`outputBuffer` / `batcher`). Lives in `BearCore` so its parsing logic is
 unit-testable with no running process.
 
 **Thread-safety is required, not optional.** The scanner is fed from two
@@ -214,7 +214,7 @@ Implementation note: the scanner wraps JSON parsing in a non-throwing path
 
 - Add a short "Script notifications" section to the in-app help / docs describing
   the grammar with a copy-pasteable example. Note that directive lines are
-  consumed by TaskTick and do **not** appear in the run's output, logs, or tee
+  consumed by Bear and do **not** appear in the run's output, logs, or tee
   file — so users aren't surprised when `tail -f` doesn't show them.
 - (Optional, later) a snippet button in the script editor that inserts the
   directive template. **Out of scope for this spec.**

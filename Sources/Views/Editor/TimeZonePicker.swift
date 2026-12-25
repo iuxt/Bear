@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// Display helpers for schedule time zones (issue #41), shared by the editor
 /// row and the task detail view.

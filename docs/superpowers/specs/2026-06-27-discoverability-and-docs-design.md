@@ -2,9 +2,9 @@
 
 ## Goal
 
-Give TaskTick's advanced / hidden features a place to be documented, and a funnel
+Give Bear's advanced / hidden features a place to be documented, and a funnel
 for users to actually discover them. Triggered by the upcoming **script notify
-directive** (`@tasktick:notify {…}`, see
+directive** (`@bear:notify {…}`, see
 `2026-06-27-script-notify-directive-design.md`): a feature users cannot discover
 on their own today, because nothing in the app or on the site explains it.
 
@@ -93,7 +93,7 @@ This spec **fully designs A**, and gives **direction + dependencies for B and C*
 ## B. Editor inline hint — direction (own spec later)
 
 After D ships, give the script editor a snippet entry that inserts the
-`@tasktick:notify {"title":"…"}` template, plus a "view docs" deep-link to
+`@bear:notify {"title":"…"}` template, plus a "view docs" deep-link to
 `/guide/#notifications`. This is the app→docs entry that **replaces** a
 standalone help entry. It picks up the snippet button that the notify spec
 marked out-of-scope. Exact UI placement (toolbar vs. snippet menu) is decided in

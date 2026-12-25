@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import TaskTickCore
+import BearCore
 
 enum MenuBarTaskSelection {
     static func backgroundTasks(

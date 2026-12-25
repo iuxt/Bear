@@ -18,7 +18,7 @@ The marketing site links to it from the navigation and the Notifications card.
 - Maintain English and Simplified Chinese prose together.
 - Keep notification JSON and shell examples verbatim in code blocks.
 - Use textContent for guide translations.
-- Share the `tasktick-lang` preference with the marketing site. If the saved
+- Share the `bear-lang` preference with the marketing site. If the saved
   language is unsupported by the guide, render English without overwriting it.
 
 ## Verification

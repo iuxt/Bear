@@ -1,6 +1,6 @@
 import SwiftUI
 import AppKit
-import TaskTickCore
+import BearCore
 
 struct ScriptEditorView: View {
     @Binding var scriptBody: String

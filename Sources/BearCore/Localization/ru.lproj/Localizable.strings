@@ -1,0 +1,535 @@
+/* App */
+"app.name" = "Bear";
+
+/* Menu Bar */
+"menubar.settings" = "Настройки";
+"menubar.no_tasks" = "Нет задач";
+"menubar.next_run" = "Следующий запуск";
+"menubar.upcoming" = "Предстоящие задачи";
+"menubar.quit" = "Выход";
+
+/* Task List */
+"task.filter.all" = "Все";
+"task.filter.enabled" = "Активные";
+"task.filter.disabled" = "Отключённые";
+"task.sort.created" = "Дата создания";
+"task.sort.last_run" = "Последний ручной запуск";
+"task.sort.ascending" = "По возрастанию";
+"task.sort.descending" = "По убыванию";
+"task.search.prompt" = "Поиск задач...";
+"task.empty.title" = "Задач пока нет";
+"task.empty.description" = "Нажмите +, чтобы создать первую задачу";
+"task.select.title" = "Выберите задачу";
+"task.select.description" = "Выберите задачу в боковой панели для просмотра или нажмите +, чтобы создать новую";
+"task.interval.seconds" = "%d сек";
+"task.status.enabled" = "Активна";
+"task.status.disabled" = "Отключена";
+"task.status.last_run" = "Последний запуск: %@";
+"task.duplicate" = "Дублировать";
+"task.duplicate.name" = "%@ (Копия)";
+"task.reveal_script" = "Показать скрипт в Finder";
+
+/* Task Detail */
+"task.detail.enable" = "Включить";
+"task.detail.disable" = "Отключить";
+"task.detail.run" = "Запустить";
+"task.detail.stop" = "Остановить";
+"task.detail.edit" = "Редактировать";
+"task.detail.delete" = "Удалить";
+"task.detail.schedule" = "Расписание";
+"task.detail.script" = "Скрипт";
+"task.detail.preview_truncated" = "… (предпросмотр обрезан — показаны первые 64 KB)";
+"task.detail.cron_expression" = "Cron-выражение";
+"task.detail.interval" = "Интервал";
+"task.detail.interval_value" = "%d секунд";
+"task.detail.next_run" = "Следующий запуск";
+"task.detail.last_run" = "Последний запуск";
+"task.detail.shell" = "Shell";
+"task.detail.working_dir" = "Рабочая директория";
+"task.detail.timeout" = "Тайм-аут";
+"task.detail.timeout_value" = "%d секунд";
+"task.detail.recent_logs" = "Последние запуски";
+"task.detail.no_logs" = "Журнал выполнения пуст";
+"task.detail.view_logs" = "Просмотр журнала";
+"task.detail.live_output" = "Журнал в реальном времени";
+"task.detail.live_output.waiting" = "Выполняется — ожидание вывода";
+"task.detail.last_output" = "Последний вывод";
+"task.detail.last_output.running" = "Выполняется — вывод появится после завершения";
+"task.detail.last_output.empty" = "Этот запуск не дал вывода";
+"task.detail.last_output.truncated" = "…(вывод длинный, показаны первые 4000 символов)";
+"task.detail.last_output.copy" = "Копировать";
+"task.detail.last_output.copied" = "Вывод скопирован";
+"task.detail.show_full_script" = "Показать скрипт полностью";
+"task.detail.collapse_script" = "Свернуть";
+
+/* Task Editor Tabs */
+"editor.tab.basic" = "Основное";
+"editor.tab.schedule" = "Расписание";
+"editor.tab.script" = "Команда";
+"editor.tab.settings" = "Настройки";
+"editor.tab.notification" = "Уведомления";
+
+/* Task Editor */
+"editor.title.new" = "Новая задача";
+"editor.title.edit" = "Редактирование задачи";
+"editor.cancel" = "Отмена";
+"editor.save" = "Сохранить";
+"editor.section.basic" = "Основная информация";
+"editor.name" = "Название задачи";
+"editor.name.placeholder" = "Введите название задачи";
+"editor.enabled" = "Активна";
+"editor.section.schedule" = "Расписание";
+"editor.schedule_type" = "Тип";
+"editor.interval" = "Интервал";
+"editor.interval.seconds" = "секунд";
+"editor.section.script" = "Скрипт";
+"editor.script.source" = "Источник";
+"editor.script.source.inline" = "Встроенный скрипт";
+"editor.script.source.file" = "Файл скрипта";
+"editor.script.choose_file" = "Выбрать файл...";
+"editor.script.file_path" = "Путь к файлу";
+"editor.script.no_file" = "Файл не выбран";
+"editor.script.path_placeholder" = "Введите путь к файлу или выберите файл";
+"editor.script.file_missing" = "По этому пути нет файла";
+"editor.script.placeholder" = "Введите shell-скрипт для выполнения";
+"editor.script.expand" = "Развернуть редактор";
+"editor.script.collapse" = "Готово";
+"editor.script.validate" = "Проверить скрипт";
+"editor.script.validating" = "Проверка...";
+"editor.script.valid" = "Синтаксис верный";
+"editor.script.validate.unsupported" = "Проверка синтаксиса для %@ недоступна, пропущено";
+"editor.script.invalid" = "Синтаксическая ошибка";
+"editor.shell" = "Shell";
+"editor.working_dir" = "Рабочая директория";
+"editor.working_dir.placeholder" = "Необязательный путь к рабочей директории";
+"editor.working_dir.choose" = "Выбрать директорию";
+"editor.timeout" = "Тайм-аут";
+"editor.timeout.seconds" = "секунд";
+"editor.timeout.unlimited" = "без тайм-аута";
+"editor.timeout.hint" = "Введите -1 (или любое отрицательное число), чтобы отключить тайм-аут — скрипт будет работать, пока не завершится сам или не будет остановлен вручную. Удобно для dev-серверов и других долгоживущих процессов.";
+"editor.ignore_exit_code" = "Игнорировать код выхода";
+"editor.ignore_exit_code.hint" = "Если включено, задача считается успешной независимо от кода выхода скрипта. Удобно для скриптов, которые возвращают ненулевой код при штатном завершении.";
+"editor.pre_run.section" = "Команда перед запуском";
+"editor.pre_run.enable" = "Включить команду перед запуском";
+"editor.pre_run.placeholder" = "Необязательно: команды, выполняемые перед скриптом";
+"editor.pre_run.hint" = "Выполняется перед скриптом в той же сессии shell. Удобно для настройки прокси, переменных окружения и т. п. Пример: export https_proxy=http://127.0.0.1:7890";
+"editor.section.notification" = "Уведомления";
+"editor.notify_success" = "Уведомлять при успехе";
+"editor.notify_failure" = "Уведомлять при ошибке";
+"editor.notify_action" = "Уведомления о действиях";
+"editor.notify_action.hint" = "Если включено, при ручном запуске, остановке или перезапуске этой задачи появляется баннер уведомления.";
+"editor.notify_only_when_output" = "Уведомлять только при наличии вывода";
+"editor.notify_only_when_output.hint" = "Если включено, успешный запуск без вывода в stdout остаётся беззвучным. Используйте `echo` только тогда, когда действительно произошло что-то, о чём стоит уведомить.";
+"editor.notify_template" = "Текст напоминания";
+"editor.notify_template.enable" = "Свой текст уведомления";
+"editor.notify_template.hint" = "Заменяет сводку вывода скрипта вашим текстом. Действует для всех напоминаний — системного уведомления и усиленного напоминания.";
+"editor.notify_template.placeholders" = "Переменные: {{output}} вывод · {{firstLine}} первая строка · {{lastLine}} последняя строка · {{name}} имя задачи · {{duration}} длительность · {{exitCode}} код выхода · {{status}} успех/ошибка";
+"editor.notify_hint" = "Уведомления отправляются через системные уведомления macOS по завершении задачи.";
+"editor.strong_reminder" = "Усиленное напоминание при успехе";
+"editor.strong_reminder_hint" = "Показывает плавающее окно при успешном выполнении с текстом напоминания выше. Если он пуст, выводится полный вывод скрипта.";
+"editor.strong_reminder_short" = " Усиленное напоминание";
+"strong_reminder.dismiss" = "ОК";
+"strong_reminder.output" = "Вывод";
+"notify.success_short" = "Успех";
+"notify.failure_short" = "Ошибка";
+"notify.both_short" = "Все";
+"notify.off" = "Выкл.";
+
+/* Schedule */
+"schedule.cron" = "Cron-выражение";
+"schedule.interval" = "Фиксированный интервал";
+"schedule.date" = "Дата";
+"schedule.time" = "Время";
+"schedule.date_time" = "Дата и время";
+"schedule.repeat" = "Повтор";
+"schedule.repeat_section" = "Повтор";
+"schedule.end_repeat" = "Окончание повтора";
+"schedule.end_date" = "Дата окончания";
+"schedule.end_count" = "Количество повторов";
+"schedule.times" = "раз";
+"schedule.until" = "До %@";
+"schedule.after_n_times" = "%d раз";
+"schedule.run_missed" = "Выполнить пропущенный запуск";
+"schedule.repeat.cron" = "Cron-выражение";
+"schedule.jitter" = "Случайная задержка";
+"schedule.jitter.unit" = "с";
+"schedule.jitter.help" = "Каждый запуск откладывается на случайное время в пределах заданных секунд.";
+"schedule.additional_times" = "Дополнительные времена";
+"schedule.additional_time.add" = "Добавить время";
+"schedule.additional_time.remove" = "Удалить это время";
+"schedule.additional_time.help" = "В каждый день по расписанию задача запускается во все указанные выше времена.";
+"schedule.timezone" = "Часовой пояс";
+"schedule.timezone.system" = "Системный (%@)";
+"schedule.timezone.search" = "Поиск часового пояса";
+"schedule.launch_section" = "Запуск приложения";
+"schedule.run_on_launch" = "Выполнять при каждом запуске приложения";
+"schedule.run_on_launch.help" = "Запускается независимо от наличия расписания";
+"schedule.trigger_section" = "Триггер";
+"schedule.manual_only" = "Только ручной запуск";
+"schedule.manual_only.help" = "Пропустить планировщик — запуск только через контекстное меню или строку меню";
+"tasklist.section.scheduled" = "По расписанию";
+"tasklist.section.manual" = "Вручную";
+
+/* Repeat Types */
+"repeat.never" = "Никогда";
+"repeat.every_minute" = "Каждую минуту";
+"repeat.every_5_minutes" = "Каждые 5 минут";
+"repeat.every_15_minutes" = "Каждые 15 минут";
+"repeat.every_30_minutes" = "Каждые 30 минут";
+"repeat.hourly" = "Каждый час";
+"repeat.daily" = "Ежедневно";
+"repeat.weekdays" = "По будням";
+"repeat.weekends" = "По выходным";
+"repeat.weekly" = "Еженедельно";
+"repeat.biweekly" = "Раз в две недели";
+"repeat.monthly" = "Ежемесячно";
+"repeat.every_3_months" = "Каждые 3 месяца";
+"repeat.every_6_months" = "Каждые 6 месяцев";
+"repeat.yearly" = "Ежегодно";
+"repeat.custom" = "Другой";
+"repeat.unit.second" = "Секунда";
+"repeat.unit.minute" = "Минута";
+"repeat.unit.hour" = "Час";
+"repeat.unit.day" = "День";
+"repeat.unit.week" = "Неделя";
+"repeat.unit.month" = "Месяц";
+"repeat.unit.year" = "Год";
+"repeat.frequency" = "Частота";
+"repeat.every" = "Каждые";
+"repeat.ok" = "ОК";
+
+/* End Repeat Types */
+"end_repeat.never" = "Никогда";
+"end_repeat.on_date" = "По дате";
+"end_repeat.after_count" = "После количества";
+
+/* Cron (legacy) */
+"cron.preset" = "Шаблон";
+"cron.custom" = "Другой...";
+"cron.every_10_seconds" = "Каждые 10 секунд";
+"cron.every_30_seconds" = "Каждые 30 секунд";
+"cron.fields.hint" = "5 полей: мин час день месяц день-недели — или 6 полей с секундами в начале.";
+"cron.every_minute" = "Каждую минуту";
+"cron.every_5_minutes" = "Каждые 5 минут";
+"cron.every_15_minutes" = "Каждые 15 минут";
+"cron.every_30_minutes" = "Каждые 30 минут";
+"cron.every_hour" = "Каждый час";
+"cron.daily_midnight" = "Ежедневно в полночь";
+"cron.daily_8am" = "Ежедневно в 8:00";
+"cron.weekly_monday" = "Понедельник в 9:00";
+"cron.monthly_first" = "1-е число месяца в полночь";
+"cron.next_run" = "Следующий: %@";
+"cron.cannot_compute" = "Невозможно вычислить";
+"cron.expression.placeholder" = "мин час день месяц день_недели";
+
+/* Execution Status */
+"status.running" = "Выполняется";
+"status.success" = "Успешно";
+"status.failure" = "Ошибка";
+"status.timeout" = "Превышен тайм-аут";
+"status.cancelled" = "Отменено";
+
+/* Logs */
+"notification.duration" = "Длительность:";
+"notification.success" = "Выполнено успешно";
+"notification.succeeded" = "Успешно";
+"notification.failed" = "Ошибка";
+"notification.denied.title" = "Уведомления отключены";
+"notification.denied.message" = "Bear хочет отправлять результаты выполнения задач, но уведомления отключены в Системных настройках. Включите их снова, чтобы получать уведомления о задачах.";
+"notification.denied.open_settings" = "Открыть Системные настройки";
+"notification.denied.later" = "Позже";
+
+/* Toast messages */
+"toast.task.started" = "Запущено «%@»";
+"toast.task.stopped" = "Остановлено «%@»";
+"toast.task.restarted" = "Перезапущено «%@»";
+"toast.log.cleared" = "Устаревший лог очищен";
+
+/* Quit confirmation */
+"quit.confirm.title" = "Выйти из Bear?";
+"quit.confirm.message" = "Сейчас выполняется скриптов: %d. Выход немедленно остановит их:";
+"quit.confirm.cancel" = "Отмена";
+"quit.confirm.quit" = "Выйти и остановить";
+"quit.confirm.quit_plain" = "Выйти";
+"quit.confirm.hide" = "Скрыть в строке меню";
+"quit.confirm.body" = "После выхода запланированные задачи больше не будут выполняться.";
+
+/* Live log file (manual tasks) */
+"settings.logs.streaming" = "Файл живого лога";
+"settings.logs.stream_to_file" = "Записывать вывод ручных задач в файл";
+"settings.logs.stream_to_file.hint" = "Последний запуск каждой ручной задачи записывается в ~/Library/Logs/Bear/<имя-задачи>.log, чтобы можно было следить через tail -f или открывать в Console.app. Каждый новый запуск перезаписывает предыдущее содержимое.";
+"settings.logs.reveal_directory" = "Показать в Finder";
+"task.detail.live_log_file" = "Файл живого лога";
+"task.detail.live_log.reveal" = "Показать в Finder";
+"task.detail.live_log.console" = "Открыть в Console";
+"task.detail.live_log.copy_path" = "Скопировать путь";
+"task.detail.live_log.copied" = "Путь скопирован";
+"task.detail.live_log.empty_hint" = "Файл будет создан при первом запуске задачи.";
+"task.detail.elapsed" = "Выполняется уже";
+
+"log.title" = "Журнал выполнения";
+"log.count_suffix" = "записей";
+"log.select.title" = "Выберите запись";
+"log.select.description" = "Выберите запись в боковой панели для просмотра подробностей";
+"log.empty.title" = "Записей пока нет";
+"log.empty.description" = "Запустите задачу, чтобы создать записи в журнале.";
+"log.filter.all" = "Все";
+"log.detail.title" = "Подробности выполнения";
+"log.detail.trigger" = "Способ запуска";
+"log.detail.trigger.manual" = "Вручную";
+"log.detail.trigger.schedule" = "По расписанию";
+"log.detail.trigger.launch" = "При запуске";
+"log.detail.exit_code" = "Код завершения";
+"log.detail.duration" = "Длительность";
+"log.detail.duration_ms" = "%d мс";
+"log.detail.finished" = "Завершено";
+"log.detail.status" = "Статус";
+"log.detail.timeout_notice" = "Достигнут лимит тайм-аута (%d с) — скрипт был принудительно завершён";
+"log.detail.timeout_notice_generic" = "Скрипт превысил тайм-аут и был принудительно завершён";
+"log.detail.sudo_notice" = "sudo в скрипте требует пароль, но у фоновой задачи нет терминала для его ввода";
+"log.detail.sudo_notice_fix" = "Решение: выполните sudo visudo и добавьте правило NOPASSWD для этой команды, затем запустите задачу снова";
+"log.close" = "Закрыть";
+"log.detail.stdout" = "Стандартный вывод";
+"log.detail.stderr" = "Вывод ошибок";
+"log.detail.output" = "Вывод";
+"log.export" = "Экспорт";
+"log.export.selected" = "Экспортировать выбранное";
+"log.export.all" = "Экспортировать все";
+"log.export.title" = "Экспорт журналов";
+"log.unknown_task" = "Неизвестная задача";
+"log.delete.menu_one" = "Удалить запись";
+"log.delete.menu_many" = "Удалить записи: %d";
+"log.delete.title" = "Подтвердите удаление";
+"log.delete.message_one" = "Вы уверены, что хотите удалить эту запись? Это действие нельзя отменить.";
+"log.delete.message_many" = "Вы уверены, что хотите удалить выбранные записи (%d)? Это действие нельзя отменить.";
+"log.delete.cancel" = "Отмена";
+"log.delete.confirm" = "Удалить";
+
+/* Settings */
+"settings.general" = "Основные";
+"settings.appearance" = "Оформление";
+"settings.appearance.system" = "Системное";
+"settings.appearance.light" = "Светлое";
+"settings.appearance.dark" = "Тёмное";
+"settings.general.language" = "Язык";
+"settings.general.language.section" = "Язык";
+"settings.general.language.restart_hint" = "Смена языка вступает в силу немедленно для большинства элементов интерфейса.";
+"settings.general.startup" = "Запуск";
+"settings.general.launch_at_login" = "Запускать при входе в систему";
+"settings.general.launch_at_login.failed" = "Не удалось изменить объект входа";
+"settings.general.launch_at_login.approval" = "Разрешите Bear в Системных настройках → Основные → Объекты входа. Переключатель останется выключенным.";
+"settings.general.show_menubar_icon" = "Показывать значок в строке меню";
+"settings.general.defaults" = "Значения по умолчанию";
+"settings.general.default_shell" = "Shell по умолчанию";
+"settings.general.default_timeout" = "Тайм-аут по умолчанию";
+"settings.general.seconds" = "секунд";
+
+"settings.notifications" = "Уведомления";
+"settings.notifications.section" = "Настройки уведомлений";
+"settings.notifications.enable" = "Включить уведомления";
+"settings.notifications.on_success" = "Уведомлять при успехе";
+"settings.notifications.on_failure" = "Уведомлять при ошибке";
+"settings.notifications.hint" = "Это глобальный переключатель. При отключении уведомления не будут отправляться, даже если они включены для отдельных задач.";
+
+/* Backup */
+"settings.backup" = "Резервное копирование";
+"settings.backup.section" = "Автоматическое резервное копирование";
+"settings.backup.enable" = "Включить резервное копирование по расписанию";
+"settings.backup.frequency" = "Частота копирования";
+"settings.backup.frequency.1h" = "Каждый час";
+"settings.backup.frequency.6h" = "Каждые 6 часов";
+"settings.backup.frequency.12h" = "Каждые 12 часов";
+"settings.backup.frequency.24h" = "Каждые 24 часа";
+"settings.backup.max_count" = "Макс. количество копий";
+"settings.backup.directory" = "Каталог резервных копий";
+"settings.backup.choose_directory" = "Выбрать...";
+"settings.backup.backup_now" = "Создать копию сейчас";
+"settings.backup.open_directory" = "Открыть в Finder";
+"settings.backup.list" = "Резервные копии";
+"settings.backup.no_backups" = "Резервных копий пока нет";
+"settings.backup.restore" = "Восстановить";
+"settings.backup.restore_confirm.title" = "Восстановить из резервной копии?";
+"settings.backup.restore_confirm.message" = "Выполняющиеся скрипты будут остановлены, а текущая база данных будет заменена этой резервной копией. Для некоторых копий потребуется перезапуск приложения.";
+"settings.backup.restore_confirm.cancel" = "Отмена";
+"settings.backup.restore_confirm.confirm" = "Восстановить";
+"settings.backup.restore_success" = "Восстановление выполнено";
+"settings.backup.restore_success.message" = "База данных восстановлена. Приложение сейчас перезапустится.";
+"settings.backup.restore_failed" = "Ошибка восстановления";
+"settings.backup.restore_failed.message" = "Не удалось восстановить из этой резервной копии. Файл резервной копии может быть повреждён.";
+"settings.backup.delete_confirm.title" = "Удалить резервную копию?";
+"settings.backup.delete_confirm.message" = "Эта резервная копия будет удалена навсегда. Это действие нельзя отменить.";
+"settings.backup.success" = "Резервная копия создана";
+"settings.backup.success.message" = "База данных успешно сохранена в резервную копию.";
+"settings.backup.success.no_change.message" = "С момента последнего копирования изменений не было — последний снимок по-прежнему актуален, новый файл не создавался.";
+"settings.backup.last_backup" = "Последняя копия";
+"settings.backup.next_backup" = "Следующая копия";
+"settings.backup.tasks_count" = "Задач: %d";
+"settings.backup.format.legacy" = "Устаревший формат";
+"settings.backup.skipped.title" = "Резервное копирование пропущено";
+"settings.backup.restoring" = "Восстановление...";
+
+"settings.logs" = "Журнал";
+"settings.logs.section" = "Управление журналом";
+"settings.logs.retention" = "Срок хранения";
+"settings.logs.retention.days" = "дней";
+"settings.logs.cleanup" = "Очистить старые записи";
+"settings.logs.cleanup.confirm.title" = "Очистить старые записи?";
+"settings.logs.cleanup.confirm.message" = "Все записи о выполнении старше %d дней будут удалены навсегда. Это действие нельзя отменить.";
+"settings.logs.cleanup.cancel" = "Отмена";
+"settings.logs.cleanup.confirm" = "Очистить";
+"settings.logs.cleanup.result.title" = "Очистка завершена";
+"settings.logs.cleanup.result.message" = "Удалено старых записей: %d.";
+
+"settings.updates" = "Обновления";
+"settings.updates.section" = "Автоматические обновления";
+"settings.updates.auto_check" = "Автоматически проверять обновления";
+"settings.updates.frequency" = "Частота проверки";
+"settings.updates.frequency.12h" = "Каждые 12 часов";
+"settings.updates.frequency.24h" = "Каждые 24 часа";
+"settings.updates.frequency.3d" = "Каждые 3 дня";
+"settings.updates.frequency.1w" = "Каждую неделю";
+"settings.updates.check_now" = "Проверить сейчас";
+"settings.updates.new_version" = "Доступна новая версия: %@";
+
+"settings.about" = "О программе";
+"settings.about.section" = "О Bear";
+"settings.about.version" = "Версия";
+"settings.about.build" = "Сборка";
+"settings.about.github" = "Репозиторий GitHub";
+"settings.about.issues" = "Сообщить о проблеме";
+"settings.about.copyright" = "© 2026 iuxt. Лицензия GPL-3.0.";
+"settings.about.description" = "Нативное приложение macOS для управления задачами по расписанию. Без crontab, без launchd — только Bear.";
+
+/* Commands */
+"command.about" = "О Bear";
+"command.check_updates" = "Проверить обновления...";
+"command.new_task" = "Новая задача";
+"command.import" = "Импортировать задачи...";
+"command.export" = "Экспортировать задачи...";
+"command.task_menu" = "Задача";
+"command.run_selected" = "Запустить выбранную задачу";
+"command.stop_task" = "Остановить задачу";
+"command.toggle_enabled" = "Включить/Отключить";
+"command.delete_task" = "Удалить задачу";
+"command.show_logs" = "Показать журнал";
+"command.refresh" = "Обновить";
+"command.github_home" = "Репозиторий GitHub";
+"command.report_issue" = "Сообщить о проблеме";
+
+/* Clear Logs Confirmation */
+"clear_logs.title" = "Очистить журнал";
+"clear_logs.message" = "Очистить содержимое всех файлов журнала задачи «%@»? Файлы, история и счётчик запусков сохранятся. Работающие задачи продолжат записывать новые журналы. Это действие нельзя отменить.";
+"clear_logs.scheduled.message" = "Удалить файлы журналов и историю завершённых запусков «%@»? Общий счётчик запусков сохранится. Текущие запуски сохранят свои записи и продолжат запись после очистки файлов. Это действие нельзя отменить.";
+"clear_logs.cancel" = "Отмена";
+"clear_logs.confirm" = "Очистить";
+
+/* Delete Confirmation */
+"delete.title" = "Подтвердите удаление";
+"delete.message" = "Вы уверены, что хотите удалить «%@»? Это действие нельзя отменить.";
+"delete.cancel" = "Отмена";
+"delete.confirm" = "Удалить";
+
+/* Crontab Import */
+"command.import_crontab" = "Импорт из системного crontab...";
+"crontab.import.title" = "Импорт из crontab";
+"crontab.import.description" = "Выберите записи crontab для импорта в Bear.";
+"crontab.import.empty" = "Записей crontab не найдено";
+"crontab.import.empty_description" = "В вашем системном crontab нет активных записей.";
+"crontab.import.select_all" = "Выбрать все";
+"crontab.import.action" = "Импортировать выбранные";
+"crontab.import.success" = "Успешно импортировано задач: %d.";
+"crontab.import.done" = "Готово";
+"crontab.comment.title" = "Закомментировать импортированные записи?";
+"crontab.comment.message" = "Импортированные записи будут закомментированы (не удалены) в вашем системном crontab, чтобы избежать двойного выполнения.";
+"crontab.comment.yes" = "Закомментировать";
+"crontab.comment.no" = "Оставить";
+
+/* Update Dialog */
+"update.available.title" = "Доступна новая версия Bear!";
+"update.available.message" = "Доступна версия Bear %@ — у вас установлена %@. Хотите загрузить её сейчас?";
+"update.skip" = "Пропустить эту версию";
+"update.remind_later" = "Напомнить позже";
+"update.install" = "Установить обновление";
+"update.downloading.title" = "Обновление Bear";
+"update.downloading" = "Загрузка обновления...";
+"update.ready" = "Готово к установке";
+"update.install_restart" = "Установить и перезапустить";
+"update.cancel" = "Отмена";
+"update.check_failed" = "Не удалось проверить обновления";
+"update.check_failed.hint" = "Не удалось подключиться к серверу обновлений. Проверьте подключение к сети и попробуйте снова.";
+"update.no_updates" = "У вас последняя версия!";
+"update.no_updates.message" = "Bear %@ — это последняя версия.";
+"update.download_error" = "Ошибка загрузки";
+"update.dmg_error" = "Ошибка обновления";
+"update.dmg_error.message" = "Загруженный образ диска повреждён. Попробуйте загрузить обновление ещё раз.";
+"update.save_failed.title" = "Не удалось сохранить данные";
+"update.save_failed.message" = "Не удалось сохранить недавние изменения перед обновлением: %@\n\nЕсли продолжить, обновление установится, но часть данных может остаться несохранённой.";
+"update.save_failed.continue" = "Продолжить обновление";
+"update.save_failed.cancel" = "Отмена";
+
+"error.save_failed.title" = "Не удалось сохранить";
+"error.save_failed.message" = "При сохранении изменений произошла ошибка:\n%@";
+"error.export_failed.title" = "Ошибка экспорта";
+"error.export_failed.message" = "Не удалось записать файл экспорта:\n%@";
+"error.import_failed.title" = "Ошибка импорта";
+"error.import_read_failed" = "Не удалось прочитать выбранный файл:\n%@";
+"error.import_decode_failed" = "Файл не похож на корректный экспорт Bear:\n%@";
+"error.import_save_failed" = "Импортированные задачи не удалось сохранить:\n%@";
+"error.delete_failed.title" = "Не удалось удалить";
+"error.delete_failed.message" = "Элемент удалён из интерфейса, но изменения не удалось сохранить. После перезапуска он может появиться снова.\n\n%@";
+
+/* Cron Human Readable */
+"cron.human.every_minute" = "Каждую минуту";
+"cron.human.every_hour" = "Каждый час";
+"cron.human.daily_midnight" = "Ежедневно в полночь";
+"cron.human.weekly_sunday" = "Воскресенье в полночь";
+"cron.human.monthly_first" = "1-е число месяца в полночь";
+"recovery.title" = "Ошибка базы данных";
+"recovery.message" = "Не удалось открыть базу данных. Файл данных сохранён. Вы можете восстановить резервную копию в Настройках или найти файл базы данных вручную.";
+"recovery.open_settings" = "Открыть Настройки";
+"recovery.open_folder" = "Показать файл БД";
+
+/* Action Toast (Run/Stop banners) */
+"toast.action.started" = "Запущено";
+"toast.action.stopped" = "Остановлено";
+
+/* Time */
+/* Background programs */
+"task.mode" = "Task Type";
+"task.mode.scheduled" = "Scheduled";
+"task.mode.manual" = "Manual";
+"task.mode.background" = "Background";
+"task.mode.scheduled.help" = "Run this command on a date, interval, or cron schedule.";
+"task.mode.background.help" = "Manage a long-running command with auto-start, restart supervision, and rotating output logs.";
+"schedule.background_service" = "Background Program";
+"tasklist.section.background" = "BACKGROUND PROGRAMS";
+"service.lifecycle" = "Lifecycle";
+"service.auto_start" = "Запускать при входе";
+"service.auto_start.help" = "Включает запуск Bear при входе в систему для запуска этого процесса. Отключение не останавливает текущий процесс.";
+"service.stopped" = "Остановлен";
+"service.waiting_restart" = "Ожидание перезапуска";
+"service.restart_policy" = "Restart Policy";
+"service.restart.never" = "Never";
+"service.restart.on_failure" = "On Failure";
+"service.restart.always" = "Always";
+"service.restart_delay" = "Restart Delay";
+"service.timeout.help" = "Background programs have no timeout and run until stopped or exited.";
+"service.log" = "Output Log";
+"service.log.enabled" = "Write stdout and stderr to file";
+"service.log.path" = "Log path (leave empty for default)";
+"service.log.max_size" = "Maximum File Size";
+"service.log.rotation_count" = "Archived Files";
+"service.log.help" = "When the active log reaches the size limit, it becomes .1 and older files move to .2, .3, and so on.";
+"common.yes" = "Yes";
+"common.no" = "No";
+
+"time.just_now" = "только что";
+
+"crontab.read_failed" = "Не удалось прочитать crontab. Проверьте права доступа и снова откройте окно.";
+"crontab.comment.failed" = "Задачи импортированы, но обновить crontab не удалось. Проверьте записи, чтобы избежать повторных запусков.";
+"service.log.invalid" = "Выберите обычный файл журнала или укажите путь к новому файлу.";
+"editor.deleted" = "Задача удалена. Сохранить черновик как новую задачу?";
+"editor.save_new" = "Сохранить как новую задачу";
+"task.detail.log_directory" = "Папка журналов";
+"clear_logs.failed.title" = "Не удалось очистить журналы";
+"clear_logs.failed.message" = "Не удалось очистить файлы журналов: %@";

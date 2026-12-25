@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("Database backup safety")
 struct DatabaseBackupSafetyTests {
@@ -10,7 +10,7 @@ struct DatabaseBackupSafetyTests {
     @MainActor
     func deletedLatestBackupDoesNotHideChanges() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tasktick-dedup-\(UUID().uuidString)")
+            .appendingPathComponent("bear-dedup-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let task = ScheduledTask(name: "A", scriptBody: "echo A")
@@ -18,8 +18,8 @@ struct DatabaseBackupSafetyTests {
         task.scriptBody = "echo B"
         let current = TaskExporter.makeExported(task)
         let hash = try #require(DatabaseBackup.computeContentHash(tasks: [current]))
-        let olderURL = root.appendingPathComponent("older.tasktickbackup")
-        let latestURL = root.appendingPathComponent("latest.tasktickbackup")
+        let olderURL = root.appendingPathComponent("older.bearbackup")
+        let latestURL = root.appendingPathComponent("latest.bearbackup")
         try writeBackup([old], to: olderURL)
         try writeBackup([current], to: latestURL)
 
@@ -52,7 +52,7 @@ struct DatabaseBackupSafetyTests {
     @MainActor
     func unrelatedDirectoriesSurvivePruning() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tasktick-prune-\(UUID().uuidString)")
+            .appendingPathComponent("bear-prune-\(UUID().uuidString)")
         let unrelated = root.appendingPathComponent("personal-files")
         try FileManager.default.createDirectory(at: unrelated, withIntermediateDirectories: true)
         try Data("keep me".utf8).write(to: unrelated.appendingPathComponent("document.txt"))
@@ -72,7 +72,7 @@ struct DatabaseBackupSafetyTests {
     @MainActor
     func recoveryWritesPersistentStore() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("tasktick-recovery-\(UUID().uuidString)")
+            .appendingPathComponent("bear-recovery-\(UUID().uuidString)")
         let storeURL = root.appendingPathComponent("default.store")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }

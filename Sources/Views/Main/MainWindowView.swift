@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import TaskTickCore
+import BearCore
 
 struct MainWindowView: View {
     @Environment(\.modelContext) private var modelContext

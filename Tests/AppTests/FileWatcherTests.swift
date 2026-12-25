@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import TaskTickApp
+@testable import BearApp
 
 @Suite("FileWatcher Tests")
 struct FileWatcherTests {

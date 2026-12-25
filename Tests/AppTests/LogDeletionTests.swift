@@ -1,8 +1,8 @@
 import Testing
 import Foundation
 import SwiftData
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 /// Covers the post-delete selection rule for the log lists: land on the next
 /// surviving row below the deleted block, falling back to the nearest one

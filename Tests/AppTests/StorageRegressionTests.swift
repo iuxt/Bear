@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("File ownership and snapshot recovery")
 struct StorageRegressionTests {
@@ -143,8 +143,8 @@ struct StorageRegressionTests {
         let current = TaskExporter.makeBackupTask(task)
         #expect(DatabaseBackup.computeContentHash(tasks: [initial]) != DatabaseBackup.computeContentHash(tasks: [current]))
         #expect(TaskExporter.makeExported(task).executionCount == nil)
-        let old = root.appendingPathComponent("saved.tasktickbackup")
-        let new = root.appendingPathComponent("2026-01-01T01-02-03Z.tasktickbackup")
+        let old = root.appendingPathComponent("saved.bearbackup")
+        let new = root.appendingPathComponent("2026-01-01T01-02-03Z.bearbackup")
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         func write(_ item: TaskExporter.ExportedTask, at date: Date, to url: URL) throws {

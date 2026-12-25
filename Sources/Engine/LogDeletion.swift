@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Shared delete path for execution logs removed from the log lists.
 ///

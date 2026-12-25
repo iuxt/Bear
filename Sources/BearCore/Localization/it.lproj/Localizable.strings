@@ -1,0 +1,535 @@
+/* App */
+"app.name" = "Bear";
+
+/* Menu Bar */
+"menubar.settings" = "Impostazioni";
+"menubar.no_tasks" = "Nessuna attività";
+"menubar.next_run" = "Prossima esecuzione";
+"menubar.upcoming" = "Attività in programma";
+"menubar.quit" = "Esci";
+
+/* Task List */
+"task.filter.all" = "Tutte";
+"task.filter.enabled" = "Attive";
+"task.filter.disabled" = "Disattivate";
+"task.sort.created" = "Data creazione";
+"task.sort.last_run" = "Ultima esecuzione manuale";
+"task.sort.ascending" = "Crescente";
+"task.sort.descending" = "Decrescente";
+"task.search.prompt" = "Cerca attività...";
+"task.empty.title" = "Nessuna attività";
+"task.empty.description" = "Clicca + per creare la tua prima attività";
+"task.select.title" = "Seleziona un'attività";
+"task.select.description" = "Seleziona un'attività dalla barra laterale per visualizzarne i dettagli, oppure clicca + per crearne una nuova";
+"task.interval.seconds" = "%d sec";
+"task.status.enabled" = "Attiva";
+"task.status.disabled" = "Disattivata";
+"task.status.last_run" = "Ultima esecuzione: %@";
+"task.duplicate" = "Duplica";
+"task.duplicate.name" = "%@ (Copia)";
+"task.reveal_script" = "Mostra script nel Finder";
+
+/* Task Detail */
+"task.detail.enable" = "Attiva";
+"task.detail.disable" = "Disattiva";
+"task.detail.run" = "Esegui";
+"task.detail.stop" = "Interrompi";
+"task.detail.edit" = "Modifica";
+"task.detail.delete" = "Elimina";
+"task.detail.schedule" = "Pianificazione";
+"task.detail.script" = "Script";
+"task.detail.preview_truncated" = "… (anteprima troncata — vengono mostrati solo i primi 64 KB)";
+"task.detail.cron_expression" = "Espressione cron";
+"task.detail.interval" = "Intervallo";
+"task.detail.interval_value" = "%d secondi";
+"task.detail.next_run" = "Prossima esecuzione";
+"task.detail.last_run" = "Ultima esecuzione";
+"task.detail.shell" = "Shell";
+"task.detail.working_dir" = "Directory di lavoro";
+"task.detail.timeout" = "Timeout";
+"task.detail.timeout_value" = "%d secondi";
+"task.detail.recent_logs" = "Esecuzioni recenti";
+"task.detail.no_logs" = "Nessun registro di esecuzione";
+"task.detail.view_logs" = "Visualizza registri";
+"task.detail.live_output" = "Log in tempo reale";
+"task.detail.live_output.waiting" = "In esecuzione — in attesa di output";
+"task.detail.last_output" = "Ultimo output";
+"task.detail.last_output.running" = "In esecuzione: l'output verrà mostrato al termine";
+"task.detail.last_output.empty" = "Questa esecuzione non ha prodotto output";
+"task.detail.last_output.truncated" = "…(output lungo, vengono mostrati i primi 4000 caratteri)";
+"task.detail.last_output.copy" = "Copia";
+"task.detail.last_output.copied" = "Output copiato";
+"task.detail.show_full_script" = "Mostra script completo";
+"task.detail.collapse_script" = "Comprimi";
+
+/* Task Editor Tabs */
+"editor.tab.basic" = "Base";
+"editor.tab.schedule" = "Pianificazione";
+"editor.tab.script" = "Comando";
+"editor.tab.settings" = "Impostazioni";
+"editor.tab.notification" = "Notifiche";
+
+/* Task Editor */
+"editor.title.new" = "Nuova attività";
+"editor.title.edit" = "Modifica attività";
+"editor.cancel" = "Annulla";
+"editor.save" = "Salva";
+"editor.section.basic" = "Informazioni di base";
+"editor.name" = "Nome attività";
+"editor.name.placeholder" = "Inserisci il nome dell'attività";
+"editor.enabled" = "Attiva";
+"editor.section.schedule" = "Pianificazione";
+"editor.schedule_type" = "Tipo";
+"editor.interval" = "Intervallo";
+"editor.interval.seconds" = "secondi";
+"editor.section.script" = "Script";
+"editor.script.source" = "Origine";
+"editor.script.source.inline" = "Script incorporato";
+"editor.script.source.file" = "File script";
+"editor.script.choose_file" = "Scegli file...";
+"editor.script.file_path" = "Percorso file";
+"editor.script.no_file" = "Nessun file selezionato";
+"editor.script.path_placeholder" = "Inserisci un percorso file o scegli un file";
+"editor.script.file_missing" = "Nessun file in questo percorso";
+"editor.script.placeholder" = "Inserisci lo script shell da eseguire";
+"editor.script.expand" = "Espandi editor";
+"editor.script.collapse" = "Fatto";
+"editor.script.validate" = "Valida script";
+"editor.script.validating" = "Validazione...";
+"editor.script.valid" = "Sintassi corretta";
+"editor.script.validate.unsupported" = "Nessun controllo di sintassi per %@, ignorato";
+"editor.script.invalid" = "Errore di sintassi";
+"editor.shell" = "Shell";
+"editor.working_dir" = "Directory di lavoro";
+"editor.working_dir.placeholder" = "Percorso opzionale della directory di lavoro";
+"editor.working_dir.choose" = "Scegli directory";
+"editor.timeout" = "Timeout";
+"editor.timeout.seconds" = "secondi";
+"editor.timeout.unlimited" = "nessun timeout";
+"editor.timeout.hint" = "Inserisci -1 (o un numero negativo) per disabilitare il timeout — lo script viene eseguito finché non termina da solo o viene interrotto manualmente. Utile per dev server e altri processi a lunga esecuzione.";
+"editor.ignore_exit_code" = "Ignora codice di uscita";
+"editor.ignore_exit_code.hint" = "Se abilitato, l'attività viene considerata riuscita indipendentemente dall'exit code dello script. Utile per script che restituiscono codici diversi da zero al normale completamento.";
+"editor.pre_run.section" = "Comando pre-esecuzione";
+"editor.pre_run.enable" = "Abilita comando pre-esecuzione";
+"editor.pre_run.placeholder" = "Opzionale: comandi da eseguire prima dello script";
+"editor.pre_run.hint" = "Viene eseguito prima dello script nella stessa sessione della shell. Utile per impostare proxy, variabili d'ambiente, ecc. Esempio: export https_proxy=http://127.0.0.1:7890";
+"editor.section.notification" = "Notifiche";
+"editor.notify_success" = "Notifica in caso di successo";
+"editor.notify_failure" = "Notifica in caso di errore";
+"editor.notify_action" = "Feedback azioni";
+"editor.notify_action.hint" = "Se abilitato, l'avvio, l'interruzione o il riavvio manuale di questa attività mostra un banner di notifica.";
+"editor.notify_only_when_output" = "Notifica solo in presenza di output";
+"editor.notify_only_when_output.hint" = "Se abilitato, un'esecuzione riuscita senza stdout resta silenziosa. Usa `echo` solo quando accade davvero qualcosa che vale la pena notificare.";
+"editor.notify_template" = "Contenuto del promemoria";
+"editor.notify_template.enable" = "Personalizza il contenuto della notifica";
+"editor.notify_template.hint" = "Sostituisce il riepilogo dell'output dello script con il testo che scrivi. Vale per tutti i promemoria: notifica di sistema e promemoria in evidenza.";
+"editor.notify_template.placeholders" = "Variabili: {{output}} output · {{firstLine}} prima riga · {{lastLine}} ultima riga · {{name}} nome attività · {{duration}} durata · {{exitCode}} codice di uscita · {{status}} successo/errore";
+"editor.notify_hint" = "Le notifiche vengono inviate tramite il sistema di notifiche di macOS al termine di un'attività.";
+"editor.strong_reminder" = "Promemoria forte in caso di successo";
+"editor.strong_reminder_hint" = "Mostra un pannello mobile quando l'attività riesce, con il contenuto del promemoria qui sopra. Se è vuoto, mostra l'output completo.";
+"editor.strong_reminder_short" = " Promemoria forte";
+"strong_reminder.dismiss" = "OK";
+"strong_reminder.output" = "Output";
+"notify.success_short" = "Successo";
+"notify.failure_short" = "Errore";
+"notify.both_short" = "Tutti";
+"notify.off" = "Disattivato";
+
+/* Schedule */
+"schedule.cron" = "Espressione cron";
+"schedule.interval" = "Intervallo fisso";
+"schedule.date" = "Data";
+"schedule.time" = "Ora";
+"schedule.date_time" = "Data e ora";
+"schedule.repeat" = "Ripeti";
+"schedule.repeat_section" = "Ripetizione";
+"schedule.end_repeat" = "Fine ripetizione";
+"schedule.end_date" = "Data di fine";
+"schedule.end_count" = "Numero di ripetizioni";
+"schedule.times" = "volte";
+"schedule.until" = "Fino al %@";
+"schedule.after_n_times" = "%d volte";
+"schedule.run_missed" = "Esegui esecuzione mancata";
+"schedule.repeat.cron" = "Espressione cron";
+"schedule.jitter" = "Ritardo casuale";
+"schedule.jitter.unit" = "s";
+"schedule.jitter.help" = "Ogni esecuzione viene ritardata di un intervallo casuale entro i secondi impostati.";
+"schedule.additional_times" = "Orari aggiuntivi";
+"schedule.additional_time.add" = "Aggiungi orario";
+"schedule.additional_time.remove" = "Rimuovi questo orario";
+"schedule.additional_time.help" = "In ogni giorno pianificato, l'attività viene eseguita a ciascuno degli orari elencati sopra.";
+"schedule.timezone" = "Fuso orario";
+"schedule.timezone.system" = "Sistema (%@)";
+"schedule.timezone.search" = "Cerca fuso orario";
+"schedule.launch_section" = "Avvio";
+"schedule.run_on_launch" = "Esegui una volta a ogni avvio dell'app";
+"schedule.run_on_launch.help" = "Viene eseguita anche se non è impostata alcuna pianificazione";
+"schedule.trigger_section" = "Attivazione";
+"schedule.manual_only" = "Solo attivazione manuale";
+"schedule.manual_only.help" = "Salta lo scheduler — viene eseguita solo dal menu contestuale o dalla barra dei menu";
+"tasklist.section.scheduled" = "Pianificate";
+"tasklist.section.manual" = "Manuali";
+
+/* Repeat Types */
+"repeat.never" = "Mai";
+"repeat.every_minute" = "Ogni minuto";
+"repeat.every_5_minutes" = "Ogni 5 minuti";
+"repeat.every_15_minutes" = "Ogni 15 minuti";
+"repeat.every_30_minutes" = "Ogni 30 minuti";
+"repeat.hourly" = "Ogni ora";
+"repeat.daily" = "Ogni giorno";
+"repeat.weekdays" = "Giorni feriali";
+"repeat.weekends" = "Fine settimana";
+"repeat.weekly" = "Ogni settimana";
+"repeat.biweekly" = "Ogni due settimane";
+"repeat.monthly" = "Ogni mese";
+"repeat.every_3_months" = "Ogni 3 mesi";
+"repeat.every_6_months" = "Ogni 6 mesi";
+"repeat.yearly" = "Ogni anno";
+"repeat.custom" = "Personalizzato";
+"repeat.unit.second" = "Secondo";
+"repeat.unit.minute" = "Minuto";
+"repeat.unit.hour" = "Ora";
+"repeat.unit.day" = "Giorno";
+"repeat.unit.week" = "Settimana";
+"repeat.unit.month" = "Mese";
+"repeat.unit.year" = "Anno";
+"repeat.frequency" = "Frequenza";
+"repeat.every" = "Ogni";
+"repeat.ok" = "OK";
+
+/* End Repeat Types */
+"end_repeat.never" = "Mai";
+"end_repeat.on_date" = "In una data";
+"end_repeat.after_count" = "Dopo un numero";
+
+/* Cron (legacy) */
+"cron.preset" = "Preimpostato";
+"cron.custom" = "Personalizzato...";
+"cron.every_10_seconds" = "Ogni 10 secondi";
+"cron.every_30_seconds" = "Ogni 30 secondi";
+"cron.fields.hint" = "5 campi: min ora giorno mese giorno-settimana — o 6 campi con i secondi all'inizio.";
+"cron.every_minute" = "Ogni minuto";
+"cron.every_5_minutes" = "Ogni 5 minuti";
+"cron.every_15_minutes" = "Ogni 15 minuti";
+"cron.every_30_minutes" = "Ogni 30 minuti";
+"cron.every_hour" = "Ogni ora";
+"cron.daily_midnight" = "Ogni giorno a mezzanotte";
+"cron.daily_8am" = "Ogni giorno alle 8:00";
+"cron.weekly_monday" = "Lunedì alle 9:00";
+"cron.monthly_first" = "1 del mese a mezzanotte";
+"cron.next_run" = "Prossima: %@";
+"cron.cannot_compute" = "Impossibile calcolare";
+"cron.expression.placeholder" = "min ora giorno mese giorno_sett";
+
+/* Execution Status */
+"status.running" = "In esecuzione";
+"status.success" = "Riuscita";
+"status.failure" = "Non riuscita";
+"status.timeout" = "Scaduta";
+"status.cancelled" = "Annullata";
+
+/* Logs */
+"notification.duration" = "Durata:";
+"notification.success" = "Completata con successo";
+"notification.succeeded" = "Riuscita";
+"notification.failed" = "Non riuscita";
+"notification.denied.title" = "Notifiche disattivate";
+"notification.denied.message" = "Bear vorrebbe inviare i risultati delle attività, ma le notifiche sono disattivate in Impostazioni di Sistema. Riattivale per ricevere le notifiche delle attività.";
+"notification.denied.open_settings" = "Apri Impostazioni di Sistema";
+"notification.denied.later" = "Più tardi";
+
+/* Toast messages */
+"toast.task.started" = "Avviata \"%@\"";
+"toast.task.stopped" = "Interrotta \"%@\"";
+"toast.task.restarted" = "Riavviata \"%@\"";
+"toast.log.cleared" = "Registro obsoleto rimosso";
+
+/* Quit confirmation */
+"quit.confirm.title" = "Uscire da Bear?";
+"quit.confirm.message" = "%d script ancora in esecuzione. Uscendo verranno terminati immediatamente:";
+"quit.confirm.cancel" = "Annulla";
+"quit.confirm.quit" = "Esci e termina";
+"quit.confirm.quit_plain" = "Esci";
+"quit.confirm.hide" = "Nascondi nella barra dei menu";
+"quit.confirm.body" = "Dopo l'uscita, le attività pianificate non verranno più eseguite.";
+
+/* Live log file (manual tasks) */
+"settings.logs.streaming" = "File di log in tempo reale";
+"settings.logs.stream_to_file" = "Scrivi l'output delle attività manuali su file";
+"settings.logs.stream_to_file.hint" = "L'esecuzione più recente di ogni attività manuale viene scritta in ~/Library/Logs/Bear/<nome-attività>.log, così puoi usare tail -f da terminale o aprirla in Console.app. Ogni nuova esecuzione sovrascrive il contenuto precedente.";
+"settings.logs.reveal_directory" = "Mostra nel Finder";
+"task.detail.live_log_file" = "File di log in tempo reale";
+"task.detail.live_log.reveal" = "Mostra nel Finder";
+"task.detail.live_log.console" = "Apri in Console";
+"task.detail.live_log.copy_path" = "Copia percorso";
+"task.detail.live_log.copied" = "Percorso copiato";
+"task.detail.live_log.empty_hint" = "Il file verrà creato alla prima esecuzione di questa attività.";
+"task.detail.elapsed" = "In esecuzione da";
+
+"log.title" = "Registri di esecuzione";
+"log.count_suffix" = "registri";
+"log.select.title" = "Seleziona un registro";
+"log.select.description" = "Seleziona un registro dalla barra laterale per visualizzarne i dettagli";
+"log.empty.title" = "Nessun registro";
+"log.empty.description" = "Esegui l'attività per generare i registri di esecuzione.";
+"log.filter.all" = "Tutti";
+"log.detail.title" = "Dettagli esecuzione";
+"log.detail.trigger" = "Attivazione";
+"log.detail.trigger.manual" = "Manuale";
+"log.detail.trigger.schedule" = "Pianificata";
+"log.detail.trigger.launch" = "Avvio";
+"log.detail.exit_code" = "Codice di uscita";
+"log.detail.duration" = "Durata";
+"log.detail.duration_ms" = "%d ms";
+"log.detail.finished" = "Terminata";
+"log.detail.status" = "Stato";
+"log.detail.timeout_notice" = "Raggiunto il limite di timeout (%d secondi), lo script è stato terminato";
+"log.detail.timeout_notice_generic" = "Lo script ha superato il timeout ed è stato terminato";
+"log.detail.sudo_notice" = "sudo richiede una password, ma le attività in background non hanno un terminale su cui inserirla";
+"log.detail.sudo_notice_fix" = "Soluzione: esegui sudo visudo e aggiungi una regola NOPASSWD per il comando, poi esegui di nuovo l'attività";
+"log.close" = "Chiudi";
+"log.detail.stdout" = "Output standard";
+"log.detail.stderr" = "Output errori";
+"log.detail.output" = "Output";
+"log.export" = "Esporta";
+"log.export.selected" = "Esporta selezione";
+"log.export.all" = "Esporta tutto";
+"log.export.title" = "Esporta registri";
+"log.unknown_task" = "Attività sconosciuta";
+"log.delete.menu_one" = "Elimina registro";
+"log.delete.menu_many" = "Elimina %d registri";
+"log.delete.title" = "Conferma eliminazione";
+"log.delete.message_one" = "Sei sicuro di voler eliminare questo registro? Questa azione non può essere annullata.";
+"log.delete.message_many" = "Sei sicuro di voler eliminare questi %d registri? Questa azione non può essere annullata.";
+"log.delete.cancel" = "Annulla";
+"log.delete.confirm" = "Elimina";
+
+/* Settings */
+"settings.general" = "Generali";
+"settings.appearance" = "Aspetto";
+"settings.appearance.system" = "Sistema";
+"settings.appearance.light" = "Chiaro";
+"settings.appearance.dark" = "Scuro";
+"settings.general.language" = "Lingua";
+"settings.general.language.section" = "Lingua";
+"settings.general.language.restart_hint" = "Il cambio di lingua ha effetto immediato per la maggior parte degli elementi dell'interfaccia.";
+"settings.general.startup" = "Avvio";
+"settings.general.launch_at_login" = "Avvia al login";
+"settings.general.launch_at_login.failed" = "Impossibile modificare l’elemento di login";
+"settings.general.launch_at_login.approval" = "Bear richiede l’approvazione in Impostazioni di Sistema → Generali → Elementi login. L’opzione resta disattivata.";
+"settings.general.show_menubar_icon" = "Mostra icona nella barra dei menu";
+"settings.general.defaults" = "Predefiniti";
+"settings.general.default_shell" = "Shell predefinita";
+"settings.general.default_timeout" = "Timeout predefinito";
+"settings.general.seconds" = "secondi";
+
+"settings.notifications" = "Notifiche";
+"settings.notifications.section" = "Impostazioni notifiche";
+"settings.notifications.enable" = "Abilita notifiche";
+"settings.notifications.on_success" = "Notifica in caso di successo";
+"settings.notifications.on_failure" = "Notifica in caso di errore";
+"settings.notifications.hint" = "Questo è un interruttore globale. Se disattivato, nessuna notifica verrà inviata anche se le singole attività hanno le notifiche abilitate.";
+
+/* Backup */
+"settings.backup" = "Backup";
+"settings.backup.section" = "Backup automatico";
+"settings.backup.enable" = "Abilita backup programmato";
+"settings.backup.frequency" = "Frequenza di backup";
+"settings.backup.frequency.1h" = "Ogni ora";
+"settings.backup.frequency.6h" = "Ogni 6 ore";
+"settings.backup.frequency.12h" = "Ogni 12 ore";
+"settings.backup.frequency.24h" = "Ogni 24 ore";
+"settings.backup.max_count" = "Numero massimo di backup";
+"settings.backup.directory" = "Directory di backup";
+"settings.backup.choose_directory" = "Scegli...";
+"settings.backup.backup_now" = "Esegui backup ora";
+"settings.backup.open_directory" = "Apri nel Finder";
+"settings.backup.list" = "Backup";
+"settings.backup.no_backups" = "Nessun backup presente";
+"settings.backup.restore" = "Ripristina";
+"settings.backup.restore_confirm.title" = "Ripristinare dal backup?";
+"settings.backup.restore_confirm.message" = "Gli script in esecuzione verranno arrestati e il database attuale verrà sostituito con questo backup. Alcuni backup richiedono il riavvio dell’app.";
+"settings.backup.restore_confirm.cancel" = "Annulla";
+"settings.backup.restore_confirm.confirm" = "Ripristina";
+"settings.backup.restore_success" = "Ripristino riuscito";
+"settings.backup.restore_success.message" = "Il database è stato ripristinato. L'app si riavvierà ora.";
+"settings.backup.restore_failed" = "Ripristino non riuscito";
+"settings.backup.restore_failed.message" = "Impossibile ripristinare da questo backup. Il file di backup potrebbe essere danneggiato.";
+"settings.backup.delete_confirm.title" = "Eliminare il backup?";
+"settings.backup.delete_confirm.message" = "Questo backup verrà eliminato definitivamente. L'azione non può essere annullata.";
+"settings.backup.success" = "Backup riuscito";
+"settings.backup.success.message" = "Il database è stato sottoposto a backup con successo.";
+"settings.backup.success.no_change.message" = "Nessuna modifica dall'ultimo backup. Il tuo snapshot più recente è ancora valido, non è stato scritto alcun nuovo file.";
+"settings.backup.last_backup" = "Ultimo backup";
+"settings.backup.next_backup" = "Prossimo backup";
+"settings.backup.tasks_count" = "%d attività";
+"settings.backup.format.legacy" = "Formato precedente";
+"settings.backup.skipped.title" = "Backup saltato";
+"settings.backup.restoring" = "Ripristino in corso...";
+
+"settings.logs" = "Registri";
+"settings.logs.section" = "Gestione registri";
+"settings.logs.retention" = "Periodo di conservazione";
+"settings.logs.retention.days" = "giorni";
+"settings.logs.cleanup" = "Elimina registri vecchi";
+"settings.logs.cleanup.confirm.title" = "Eliminare i registri vecchi?";
+"settings.logs.cleanup.confirm.message" = "Tutti i registri di esecuzione più vecchi di %d giorni verranno eliminati definitivamente. L'azione non può essere annullata.";
+"settings.logs.cleanup.cancel" = "Annulla";
+"settings.logs.cleanup.confirm" = "Elimina";
+"settings.logs.cleanup.result.title" = "Pulizia completata";
+"settings.logs.cleanup.result.message" = "Eliminati %d registri di esecuzione vecchi.";
+
+"settings.updates" = "Aggiornamenti";
+"settings.updates.section" = "Aggiornamenti automatici";
+"settings.updates.auto_check" = "Controlla aggiornamenti automaticamente";
+"settings.updates.frequency" = "Frequenza di controllo";
+"settings.updates.frequency.12h" = "Ogni 12 ore";
+"settings.updates.frequency.24h" = "Ogni 24 ore";
+"settings.updates.frequency.3d" = "Ogni 3 giorni";
+"settings.updates.frequency.1w" = "Ogni settimana";
+"settings.updates.check_now" = "Controlla ora";
+"settings.updates.new_version" = "Nuova versione disponibile: %@";
+
+"settings.about" = "Informazioni";
+"settings.about.section" = "Informazioni su Bear";
+"settings.about.version" = "Versione";
+"settings.about.build" = "Build";
+"settings.about.github" = "Repository GitHub";
+"settings.about.issues" = "Segnala un problema";
+"settings.about.copyright" = "© 2026 iuxt. Licenza GPL-3.0.";
+"settings.about.description" = "Un'app nativa per macOS per gestire le attività pianificate. Niente crontab, niente launchd, solo Bear.";
+
+/* Commands */
+"command.about" = "Informazioni su Bear";
+"command.check_updates" = "Controlla aggiornamenti...";
+"command.new_task" = "Nuova attività";
+"command.import" = "Importa attività...";
+"command.export" = "Esporta attività...";
+"command.task_menu" = "Attività";
+"command.run_selected" = "Esegui attività selezionata";
+"command.stop_task" = "Interrompi attività";
+"command.toggle_enabled" = "Attiva/Disattiva";
+"command.delete_task" = "Elimina attività";
+"command.show_logs" = "Mostra registri";
+"command.refresh" = "Aggiorna";
+"command.github_home" = "Repository GitHub";
+"command.report_issue" = "Segnala un problema";
+
+/* Clear Logs Confirmation */
+"clear_logs.title" = "Cancella registri";
+"clear_logs.message" = "Svuotare il contenuto di tutti i file di registro di \"%@\"? I file, la cronologia e il conteggio delle esecuzioni verranno mantenuti. Le attività in corso continueranno a scrivere nuovi registri. Questa azione è irreversibile.";
+"clear_logs.scheduled.message" = "Eliminare i file di registro e la cronologia delle esecuzioni completate di \"%@\"? Il conteggio cumulativo sarà mantenuto. Le esecuzioni in corso conserveranno le proprie voci e continueranno a scrivere dopo lo svuotamento dei file. Questa azione è irreversibile.";
+"clear_logs.cancel" = "Annulla";
+"clear_logs.confirm" = "Cancella";
+
+/* Delete Confirmation */
+"delete.title" = "Conferma eliminazione";
+"delete.message" = "Sei sicuro di voler eliminare \"%@\"? Questa azione non può essere annullata.";
+"delete.cancel" = "Annulla";
+"delete.confirm" = "Elimina";
+
+/* Crontab Import */
+"command.import_crontab" = "Importa da crontab di sistema...";
+"crontab.import.title" = "Importa da crontab";
+"crontab.import.description" = "Seleziona le voci del crontab da importare come attività di Bear.";
+"crontab.import.empty" = "Nessuna voce nel crontab";
+"crontab.import.empty_description" = "Nessuna voce attiva trovata nel crontab di sistema.";
+"crontab.import.select_all" = "Seleziona tutto";
+"crontab.import.action" = "Importa selezionate";
+"crontab.import.success" = "%d attività importate con successo.";
+"crontab.import.done" = "Fatto";
+"crontab.comment.title" = "Commentare le voci importate?";
+"crontab.comment.message" = "Le voci importate verranno commentate (non eliminate) nel crontab di sistema per evitare esecuzioni duplicate.";
+"crontab.comment.yes" = "Commenta";
+"crontab.comment.no" = "Mantieni";
+
+/* Update Dialog */
+"update.available.title" = "Una nuova versione di Bear è disponibile!";
+"update.available.message" = "Bear %@ è disponibile. La tua versione è %@. Vuoi scaricarla ora?";
+"update.skip" = "Salta questa versione";
+"update.remind_later" = "Ricordamelo dopo";
+"update.install" = "Installa aggiornamento";
+"update.downloading.title" = "Aggiornamento di Bear";
+"update.downloading" = "Download dell'aggiornamento...";
+"update.ready" = "Pronto per l'installazione";
+"update.install_restart" = "Installa e riavvia";
+"update.cancel" = "Annulla";
+"update.check_failed" = "Controllo aggiornamenti non riuscito";
+"update.check_failed.hint" = "Impossibile connettersi al server degli aggiornamenti. Controlla la connessione di rete e riprova.";
+"update.no_updates" = "Sei aggiornato!";
+"update.no_updates.message" = "Bear %@ è la versione più recente.";
+"update.download_error" = "Download non riuscito";
+"update.dmg_error" = "Aggiornamento non riuscito";
+"update.dmg_error.message" = "L'immagine disco scaricata è danneggiata. Prova a scaricare nuovamente l'aggiornamento.";
+"update.save_failed.title" = "Impossibile salvare i dati";
+"update.save_failed.message" = "Le tue modifiche recenti non sono state salvate prima dell'aggiornamento: %@\n\nContinuando, l'aggiornamento verrà installato con possibili dati non salvati.";
+"update.save_failed.continue" = "Continua aggiornamento";
+"update.save_failed.cancel" = "Annulla";
+
+"error.save_failed.title" = "Impossibile salvare";
+"error.save_failed.message" = "Si è verificato un errore durante il salvataggio delle modifiche:\n%@";
+"error.export_failed.title" = "Esportazione non riuscita";
+"error.export_failed.message" = "Impossibile scrivere il file di esportazione:\n%@";
+"error.import_failed.title" = "Importazione non riuscita";
+"error.import_read_failed" = "Impossibile leggere il file selezionato:\n%@";
+"error.import_decode_failed" = "Il file non sembra essere una valida esportazione di Bear:\n%@";
+"error.import_save_failed" = "Impossibile salvare le attività importate:\n%@";
+"error.delete_failed.title" = "Impossibile eliminare";
+"error.delete_failed.message" = "L'elemento è stato rimosso ma le modifiche non sono state salvate. Potrebbe ricomparire al riavvio.\n\n%@";
+
+/* Cron Human Readable */
+"cron.human.every_minute" = "Ogni minuto";
+"cron.human.every_hour" = "Ogni ora";
+"cron.human.daily_midnight" = "Ogni giorno a mezzanotte";
+"cron.human.weekly_sunday" = "Domenica a mezzanotte";
+"cron.human.monthly_first" = "1 del mese a mezzanotte";
+"recovery.title" = "Errore database";
+"recovery.message" = "Impossibile aprire il database. Il file dei dati è stato conservato. Puoi ripristinare un backup nelle Impostazioni o individuare il file manualmente.";
+"recovery.open_settings" = "Apri Impostazioni";
+"recovery.open_folder" = "Mostra file database";
+
+/* Action Toast (Run/Stop banners) */
+"toast.action.started" = "Avviato";
+"toast.action.stopped" = "Fermato";
+
+/* Time */
+/* Background programs */
+"task.mode" = "Task Type";
+"task.mode.scheduled" = "Scheduled";
+"task.mode.manual" = "Manual";
+"task.mode.background" = "Background";
+"task.mode.scheduled.help" = "Run this command on a date, interval, or cron schedule.";
+"task.mode.background.help" = "Manage a long-running command with auto-start, restart supervision, and rotating output logs.";
+"schedule.background_service" = "Background Program";
+"tasklist.section.background" = "BACKGROUND PROGRAMS";
+"service.lifecycle" = "Lifecycle";
+"service.auto_start" = "Avvia al login";
+"service.auto_start.help" = "Abilita l’avvio di Bear al login per avviare questo processo. La disattivazione lascia il processo attuale in esecuzione.";
+"service.stopped" = "Arrestato";
+"service.waiting_restart" = "In attesa del riavvio";
+"service.restart_policy" = "Restart Policy";
+"service.restart.never" = "Never";
+"service.restart.on_failure" = "On Failure";
+"service.restart.always" = "Always";
+"service.restart_delay" = "Restart Delay";
+"service.timeout.help" = "Background programs have no timeout and run until stopped or exited.";
+"service.log" = "Output Log";
+"service.log.enabled" = "Write stdout and stderr to file";
+"service.log.path" = "Log path (leave empty for default)";
+"service.log.max_size" = "Maximum File Size";
+"service.log.rotation_count" = "Archived Files";
+"service.log.help" = "When the active log reaches the size limit, it becomes .1 and older files move to .2, .3, and so on.";
+"common.yes" = "Yes";
+"common.no" = "No";
+
+"time.just_now" = "proprio ora";
+
+"crontab.read_failed" = "Impossibile leggere crontab. Verifica i permessi e riapri questa finestra.";
+"crontab.comment.failed" = "Attività importate, ma non è stato possibile aggiornare crontab. Controlla le voci per evitare esecuzioni duplicate.";
+"service.log.invalid" = "Seleziona un file di log normale o inserisci un nuovo percorso file.";
+"editor.deleted" = "Questa attività è stata eliminata. Salvare la bozza come nuova attività?";
+"editor.save_new" = "Salva come nuova attività";
+"task.detail.log_directory" = "Cartella dei log";
+"clear_logs.failed.title" = "Impossibile svuotare i log";
+"clear_logs.failed.message" = "Impossibile svuotare i file di log: %@";

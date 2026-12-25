@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import TaskTickCore
+import BearCore
 
 struct LogListView: View {
     @State private var statusFilter: ExecutionStatus?
@@ -118,7 +118,7 @@ private struct GlobalHistory: View {
                         if picked.count == 1, let log = picked.first {
                             LogExporter.exportLog(log)
                         } else if !picked.isEmpty {
-                            LogExporter.exportLogs(picked, nameHint: "TaskTick")
+                            LogExporter.exportLogs(picked, nameHint: "Bear")
                         }
                     },
                     onExportAll: {

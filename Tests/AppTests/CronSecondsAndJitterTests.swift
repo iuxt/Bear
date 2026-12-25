@@ -1,7 +1,7 @@
 import Foundation
 import Testing
-@testable import TaskTickApp
-import TaskTickCore
+@testable import BearApp
+import BearCore
 
 @Suite("Cron seconds field (issue #38)")
 struct CronSecondsTests {

@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import TaskTickApp
+@testable import BearApp
 
 /// The script-file field accepts typed and pasted paths, so it has to cope
 /// with the shapes a path arrives in: `~`, stray whitespace, shell quoting,

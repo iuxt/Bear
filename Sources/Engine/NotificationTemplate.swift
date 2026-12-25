@@ -1,5 +1,5 @@
 import Foundation
-import TaskTickCore
+import BearCore
 
 /// Renders a task's custom reminder text (issue #48).
 ///

@@ -69,23 +69,23 @@ jobs:
           set -euo pipefail
           if [[ -n "$CERTIFICATE_BASE64" && -n "$CERTIFICATE_PASSWORD" && \
                 -n "$NOTARY_APPLE_ID" && -n "$NOTARY_TEAM_ID" && -n "$NOTARY_PASSWORD" ]]; then
-            echo "TASKTICK_SIGNING_MODE=signed" >> "$GITHUB_ENV"
+            echo "BEAR_SIGNING_MODE=signed" >> "$GITHUB_ENV"
             echo "Developer ID credentials found; release will be signed and notarized."
           else
-            echo "TASKTICK_SIGNING_MODE=adhoc" >> "$GITHUB_ENV"
+            echo "BEAR_SIGNING_MODE=adhoc" >> "$GITHUB_ENV"
             echo "::warning::Developer ID/notarization credentials are incomplete. Publishing ad-hoc DMGs; users may need to approve them in Gatekeeper."
           fi
 
       - name: Import Developer ID certificate
-        if: env.TASKTICK_SIGNING_MODE == 'signed'
+        if: env.BEAR_SIGNING_MODE == 'signed'
         shell: bash
         env:
           CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
           CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
         run: |
           set -euo pipefail
-          keychain="$RUNNER_TEMP/tasktick-signing.keychain-db"
-          certificate="$RUNNER_TEMP/tasktick-developer-id.p12"
+          keychain="$RUNNER_TEMP/bear-signing.keychain-db"
+          certificate="$RUNNER_TEMP/bear-developer-id.p12"
           keychain_password="$(uuidgen)"
           printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$certificate"
           security create-keychain -p "$keychain_password" "$keychain"
@@ -109,7 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           args=(--macos-release)
-          if [[ "$TASKTICK_SIGNING_MODE" == "adhoc" ]]; then
+          if [[ "$BEAR_SIGNING_MODE" == "adhoc" ]]; then
             args+=(--ad-hoc)
           fi
           ./scripts/build.py "${args[@]}"
@@ -122,7 +122,7 @@ jobs:
           set -euo pipefail
           version="$(./scripts/version.py get)"
           tag_ref="refs/tags/$version"
-          assets=(".release/TaskTick-$version-arm64.dmg" ".release/TaskTick-$version-x86_64.dmg")
+          assets=(".release/Bear-$version-arm64.dmg" ".release/Bear-$version-x86_64.dmg")
           if git show-ref --verify --quiet "$tag_ref"; then
             if [[ "$(git rev-list -n 1 "$tag_ref")" != "$(git rev-parse HEAD)" ]]; then
               echo "::error::Tag $version points to another commit. Bump VERSION before publishing."
@@ -136,5 +136,5 @@ jobs:
             gh release upload "$version" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$version" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "TaskTick $version" --generate-notes
+              --verify-tag --title "Bear $version" --generate-notes
           fi

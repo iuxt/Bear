@@ -1,5 +1,5 @@
 import Testing
-@testable import TaskTickApp
+@testable import BearApp
 
 @Suite("LineBuffer Tests")
 struct LineBufferTests {

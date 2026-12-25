@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 extension ExecutionStatus {
     /// Semantic colour for this status, shared by every place that renders

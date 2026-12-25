@@ -1,0 +1,536 @@
+/* App */
+"app.name" = "Bear";
+
+/* Menu Bar */
+"menubar.settings" = "设置";
+"menubar.no_tasks" = "暂无任务";
+"menubar.next_run" = "下次执行";
+"menubar.upcoming" = "即将执行";
+"menubar.quit" = "退出";
+
+/* Task List */
+"task.filter.all" = "全部";
+"task.filter.enabled" = "已启用";
+"task.filter.disabled" = "已禁用";
+"task.sort.created" = "创建时间";
+"task.sort.last_run" = "最后手动运行";
+"task.sort.ascending" = "升序";
+"task.sort.descending" = "降序";
+"task.search.prompt" = "搜索任务...";
+"task.empty.title" = "还没有任务";
+"task.empty.description" = "点击 + 创建你的第一个任务";
+"task.select.title" = "选择一个任务";
+"task.select.description" = "从左侧列表选择任务查看详情，或点击 + 创建新任务";
+"task.interval.seconds" = "%d 秒";
+"task.status.enabled" = "已启用";
+"task.status.disabled" = "已禁用";
+"task.status.last_run" = "最近执行：%@";
+"task.duplicate" = "复制";
+"task.duplicate.name" = "%@（副本）";
+"task.reveal_script" = "在 Finder 显示脚本";
+
+/* Task Detail */
+"task.detail.enable" = "启用";
+"task.detail.disable" = "禁用";
+"task.detail.run" = "运行";
+"task.detail.stop" = "停止";
+"task.detail.edit" = "编辑";
+"task.detail.delete" = "删除";
+"task.detail.schedule" = "调度配置";
+"task.detail.script" = "脚本内容";
+"task.detail.preview_truncated" = "…（预览已截断，仅显示前 64 KB）";
+"task.detail.cron_expression" = "Cron 表达式";
+"task.detail.interval" = "执行间隔";
+"task.detail.interval_value" = "%d 秒";
+"task.detail.next_run" = "下次执行";
+"task.detail.last_run" = "上次执行";
+"task.detail.shell" = "Shell";
+"task.detail.working_dir" = "工作目录";
+"task.detail.timeout" = "超时时间";
+"task.detail.timeout_value" = "%d 秒";
+"task.detail.recent_logs" = "最近执行";
+"task.detail.no_logs" = "暂无执行记录";
+"task.detail.view_logs" = "查看日志";
+"task.detail.live_output" = "实时日志";
+"task.detail.live_output.waiting" = "运行中，等待日志输出";
+"task.detail.last_output" = "最后一次输出";
+"task.detail.last_output.running" = "执行中，完成后显示输出";
+"task.detail.last_output.empty" = "本次执行没有输出";
+"task.detail.last_output.truncated" = "…（输出较长，仅显示前 4000 个字符）";
+"task.detail.last_output.copy" = "复制";
+"task.detail.last_output.copied" = "已复制输出";
+"task.detail.show_full_script" = "查看全部";
+"task.detail.collapse_script" = "收起";
+
+/* Task Editor Tabs */
+"editor.tab.basic" = "基本";
+"editor.tab.schedule" = "调度";
+"editor.tab.script" = "命令";
+"editor.tab.settings" = "设置";
+"editor.tab.notification" = "通知";
+
+/* Task Editor */
+"editor.title.new" = "新建任务";
+"editor.title.edit" = "编辑任务";
+"editor.cancel" = "取消";
+"editor.save" = "保存";
+"editor.section.basic" = "基本信息";
+"editor.name" = "任务名称";
+"editor.name.placeholder" = "输入任务名称";
+"editor.enabled" = "启用";
+"editor.section.schedule" = "调度方式";
+"editor.schedule_type" = "类型";
+"editor.interval" = "间隔";
+"editor.interval.seconds" = "秒";
+"editor.section.script" = "脚本";
+"editor.script.source" = "来源";
+"editor.script.source.inline" = "自定义脚本";
+"editor.script.source.file" = "本地文件";
+"editor.script.choose_file" = "选择文件...";
+"editor.script.file_path" = "文件路径";
+"editor.script.no_file" = "未选择文件";
+"editor.script.path_placeholder" = "输入文件路径，或选择文件";
+"editor.script.file_missing" = "该路径下没有文件";
+"editor.script.placeholder" = "输入要执行的 Shell 脚本";
+"editor.script.expand" = "展开编辑器";
+"editor.script.collapse" = "完成";
+"editor.script.validate" = "校验脚本";
+"editor.script.validating" = "校验中...";
+"editor.script.valid" = "语法正确";
+"editor.script.validate.unsupported" = "无法校验 %@ 脚本，跳过";
+"editor.script.invalid" = "语法错误";
+"editor.shell" = "Shell";
+"editor.working_dir" = "工作目录";
+"editor.working_dir.placeholder" = "可选的工作目录路径";
+"editor.working_dir.choose" = "选择目录";
+"editor.timeout" = "超时时间";
+"editor.timeout.seconds" = "秒";
+"editor.timeout.unlimited" = "永不超时";
+"editor.timeout.hint" = "填 -1（或任意负数）表示永不超时，脚本会一直运行直到自然结束或被手动停止。适合 dev server 等需要常驻的进程。";
+"editor.ignore_exit_code" = "忽略退出码";
+"editor.ignore_exit_code.hint" = "开启后，无论脚本退出码是什么，任务都视为成功。适用于正常完成但返回非零退出码的脚本。";
+"editor.pre_run.section" = "前置命令";
+"editor.pre_run.enable" = "启用前置命令";
+"editor.pre_run.placeholder" = "可选：在脚本之前运行的命令";
+"editor.pre_run.hint" = "在脚本执行前运行，与脚本共享同一个 Shell 会话。常用于设置代理、环境变量等。示例：export https_proxy=http://127.0.0.1:7890";
+"editor.section.notification" = "通知";
+"editor.notify_success" = "成功时通知";
+"editor.notify_failure" = "失败时通知";
+"editor.notify_action" = "操作反馈通知";
+"editor.notify_action.hint" = "开启后，手动运行、停止或重启该任务时会弹出系统通知横幅。";
+"editor.notify_only_when_output" = "仅在有输出时通知";
+"editor.notify_only_when_output.hint" = "开启后，执行成功但脚本没有任何 stdout 输出（例如轮询空跑）将不弹通知；只在脚本通过 `echo` 主动打印业务信息时才通知。";
+"editor.notify_template" = "提醒内容";
+"editor.notify_template.enable" = "自定义通知内容";
+"editor.notify_template.hint" = "用你写的内容取代脚本输出摘要，系统通知和强提醒都会显示它。";
+"editor.notify_template.placeholders" = "可用变量：{{output}} 脚本输出 · {{firstLine}} 首行 · {{lastLine}} 末行 · {{name}} 任务名 · {{duration}} 耗时 · {{exitCode}} 退出码 · {{status}} 成功/失败";
+"editor.notify_hint" = "任务完成时通过 macOS 系统通知推送。";
+"editor.strong_reminder" = "成功时强提醒";
+"editor.strong_reminder_hint" = "任务成功后弹出浮动面板，显示上方的提醒内容；未填写时显示完整输出。";
+"editor.strong_reminder_short" = "强提醒";
+"strong_reminder.dismiss" = "我知道了";
+"strong_reminder.output" = "输出";
+"notify.success_short" = "成功";
+"notify.failure_short" = "失败";
+"notify.both_short" = "全部";
+"notify.off" = "关闭";
+
+/* Schedule */
+"schedule.cron" = "Cron 表达式";
+"schedule.interval" = "固定间隔";
+"schedule.date" = "日期";
+"schedule.time" = "时间";
+"schedule.date_time" = "日期与时间";
+"schedule.repeat" = "重复";
+"schedule.repeat_section" = "重复";
+"schedule.end_repeat" = "结束重复";
+"schedule.end_date" = "结束日期";
+"schedule.end_count" = "重复次数";
+"schedule.times" = "次";
+"schedule.until" = "截止 %@";
+"schedule.after_n_times" = "%d 次";
+"schedule.run_missed" = "补执行错过的任务";
+"schedule.repeat.cron" = "Cron 表达式";
+"schedule.jitter" = "随机延迟";
+"schedule.jitter.unit" = "秒";
+"schedule.jitter.help" = "每次触发时，在设定秒数内随机延迟执行，避免固定时间点。";
+"schedule.additional_times" = "额外时间";
+"schedule.additional_time.add" = "添加时间";
+"schedule.additional_time.remove" = "删除该时间点";
+"schedule.additional_time.help" = "在重复周期的每个触发日，任务会按上方所有时间各执行一次。";
+"schedule.timezone" = "时区";
+"schedule.timezone.system" = "跟随系统（%@）";
+"schedule.timezone.search" = "搜索时区";
+"schedule.launch_section" = "启动";
+"schedule.run_on_launch" = "每次 App 启动时执行一次";
+"schedule.run_on_launch.help" = "无论是否有定时计划，每次 App 启动都会运行";
+"schedule.trigger_section" = "触发方式";
+"schedule.manual_only" = "仅手动触发";
+"schedule.manual_only.help" = "不进入定时调度，仅在右键菜单或菜单栏点击运行时执行";
+"tasklist.section.scheduled" = "自动调度";
+"tasklist.section.manual" = "手动脚本";
+
+/* Repeat Types */
+"repeat.never" = "永不";
+"repeat.every_minute" = "每分钟";
+"repeat.every_5_minutes" = "每 5 分钟";
+"repeat.every_15_minutes" = "每 15 分钟";
+"repeat.every_30_minutes" = "每 30 分钟";
+"repeat.hourly" = "每小时";
+"repeat.daily" = "每天";
+"repeat.weekdays" = "工作日";
+"repeat.weekends" = "周末";
+"repeat.weekly" = "每周";
+"repeat.biweekly" = "每两周";
+"repeat.monthly" = "每月";
+"repeat.every_3_months" = "每 3 个月";
+"repeat.every_6_months" = "每 6 个月";
+"repeat.yearly" = "每年";
+"repeat.custom" = "自定义";
+"repeat.unit.second" = "秒";
+"repeat.unit.minute" = "分钟";
+"repeat.unit.hour" = "小时";
+"repeat.unit.day" = "天";
+"repeat.unit.week" = "周";
+"repeat.unit.month" = "月";
+"repeat.unit.year" = "年";
+"repeat.frequency" = "频率";
+"repeat.every" = "每";
+"repeat.ok" = "好";
+
+/* End Repeat Types */
+"end_repeat.never" = "永不";
+"end_repeat.on_date" = "指定日期";
+"end_repeat.after_count" = "指定次数";
+
+/* Cron (legacy) */
+"cron.preset" = "预设";
+"cron.custom" = "自定义...";
+"cron.every_10_seconds" = "每 10 秒";
+"cron.every_30_seconds" = "每 30 秒";
+"cron.fields.hint" = "5 字段：分 时 日 月 周；也支持 6 字段（最前面加秒）。";
+"cron.every_minute" = "每分钟";
+"cron.every_5_minutes" = "每 5 分钟";
+"cron.every_15_minutes" = "每 15 分钟";
+"cron.every_30_minutes" = "每 30 分钟";
+"cron.every_hour" = "每小时";
+"cron.daily_midnight" = "每天零点";
+"cron.daily_8am" = "每天 8:00";
+"cron.weekly_monday" = "每周一 9:00";
+"cron.monthly_first" = "每月 1 日零点";
+"cron.next_run" = "下次: %@";
+"cron.cannot_compute" = "无法计算";
+"cron.expression.placeholder" = "分 时 日 月 周";
+
+/* Execution Status */
+"status.running" = "运行中";
+"status.success" = "成功";
+"status.failure" = "失败";
+"status.timeout" = "超时";
+"status.cancelled" = "已取消";
+
+/* Logs */
+"notification.duration" = "耗时:";
+"notification.success" = "执行成功";
+"notification.succeeded" = "成功";
+"notification.failed" = "失败";
+"notification.denied.title" = "通知权限未开启";
+"notification.denied.message" = "Bear 想给你发送任务执行结果的通知，但系统已禁用了通知权限。请在系统设置中重新开启。";
+"notification.denied.open_settings" = "打开系统设置";
+"notification.denied.later" = "稍后再说";
+
+/* Toast messages */
+"toast.task.started" = "已启动「%@」";
+"toast.task.stopped" = "已停止「%@」";
+"toast.task.restarted" = "已重启「%@」";
+"toast.log.cleared" = "已清理僵尸日志";
+
+/* Quit confirmation */
+"quit.confirm.title" = "退出 Bear？";
+"quit.confirm.message" = "%d 个脚本正在运行，退出后将立即终止它们：";
+"quit.confirm.cancel" = "取消";
+"quit.confirm.quit" = "退出并终止";
+"quit.confirm.quit_plain" = "退出";
+"quit.confirm.hide" = "隐藏到菜单栏";
+"quit.confirm.body" = "退出后，所有定时任务将停止调度。";
+
+/* Live log file (manual tasks) */
+"settings.logs.streaming" = "实时日志文件";
+"settings.logs.stream_to_file" = "将手动任务输出写入日志文件";
+"settings.logs.stream_to_file.hint" = "每个手动任务的最近一次运行会写到 ~/Library/Logs/Bear/<任务名>.log，方便用 tail -f 或 Console.app 实时查看。新一次运行会覆盖旧内容。";
+"settings.logs.reveal_directory" = "在 Finder 中显示";
+"task.detail.live_log_file" = "实时日志文件";
+"task.detail.live_log.reveal" = "在 Finder 显示";
+"task.detail.live_log.console" = "在控制台打开";
+"task.detail.live_log.copy_path" = "复制路径";
+"task.detail.live_log.copied" = "已复制路径";
+"task.detail.live_log.empty_hint" = "任务首次运行后会生成此文件";
+"task.detail.elapsed" = "已运行";
+
+"log.title" = "执行日志";
+"log.count_suffix" = "条记录";
+"log.select.title" = "选择一条日志";
+"log.select.description" = "从左侧列表选择一条执行日志查看详情";
+"log.empty.title" = "暂无日志";
+"log.empty.description" = "运行任务后这里会显示执行记录。";
+"log.filter.all" = "全部";
+"log.detail.title" = "执行详情";
+"log.detail.trigger" = "触发方式";
+"log.detail.trigger.manual" = "手动";
+"log.detail.trigger.schedule" = "定时";
+"log.detail.trigger.launch" = "启动";
+"log.detail.exit_code" = "退出码";
+"log.detail.duration" = "耗时";
+"log.detail.duration_ms" = "%d 毫秒";
+"log.detail.finished" = "结束时间";
+"log.detail.status" = "状态";
+"log.detail.timeout_notice" = "已达到超时限制（%d 秒），脚本被强制终止";
+"log.detail.timeout_notice_generic" = "脚本运行超时，被强制终止";
+"log.detail.sudo_notice" = "脚本中的 sudo 需要输入密码，但后台任务没有终端可供输入";
+"log.detail.sudo_notice_fix" = "解决方法：运行 sudo visudo，为该命令添加 NOPASSWD 免密规则，然后重新运行任务";
+"log.close" = "关闭";
+"log.detail.stdout" = "标准输出";
+"log.detail.stderr" = "错误输出";
+"log.detail.output" = "输出";
+"log.export" = "导出";
+"log.export.selected" = "导出选中";
+"log.export.all" = "导出全部";
+"log.export.title" = "导出日志";
+"log.unknown_task" = "未知任务";
+"log.delete.menu_one" = "删除日志";
+"log.delete.menu_many" = "删除 %d 条日志";
+"log.delete.title" = "确认删除";
+"log.delete.message_one" = "确定要删除这条日志吗？此操作无法撤销。";
+"log.delete.message_many" = "确定要删除这 %d 条日志吗？此操作无法撤销。";
+"log.delete.cancel" = "取消";
+"log.delete.confirm" = "删除";
+
+/* Settings */
+"settings.general" = "通用";
+"settings.appearance" = "外观";
+"settings.appearance.system" = "跟随系统";
+"settings.appearance.light" = "浅色模式";
+"settings.appearance.dark" = "深色模式";
+"settings.general.language" = "语言";
+"settings.general.language.section" = "语言设置";
+"settings.general.language.restart_hint" = "切换语言后大部分界面会立即生效。";
+"settings.general.startup" = "启动";
+"settings.general.launch_at_login" = "开机自动启动";
+"settings.general.launch_at_login.failed" = "无法更改开机启动项";
+"settings.general.launch_at_login.approval" = "Bear 需要在“系统设置 → 通用 → 登录项”中获得批准。此开关已恢复为关闭。";
+"settings.general.show_menubar_icon" = "显示菜单栏图标";
+"settings.general.defaults" = "默认值";
+"settings.general.default_shell" = "默认 Shell";
+"settings.general.default_timeout" = "默认超时";
+"settings.general.seconds" = "秒";
+
+"settings.notifications" = "通知";
+"settings.notifications.section" = "通知设置";
+"settings.notifications.enable" = "启用通知";
+"settings.notifications.on_success" = "任务成功时通知";
+"settings.notifications.on_failure" = "任务失败时通知";
+"settings.notifications.hint" = "这是全局开关。关闭后，即使任务单独开启了通知，也不会发送提醒。";
+
+/* 备份 */
+"settings.backup" = "备份";
+"settings.backup.section" = "自动备份";
+"settings.backup.enable" = "启用定时备份";
+"settings.backup.frequency" = "备份频率";
+"settings.backup.frequency.1h" = "每小时";
+"settings.backup.frequency.6h" = "每 6 小时";
+"settings.backup.frequency.12h" = "每 12 小时";
+"settings.backup.frequency.24h" = "每 24 小时";
+"settings.backup.max_count" = "最大备份数";
+"settings.backup.directory" = "备份目录";
+"settings.backup.choose_directory" = "选择...";
+"settings.backup.backup_now" = "立即备份";
+"settings.backup.open_directory" = "在 Finder 中打开";
+"settings.backup.list" = "备份列表";
+"settings.backup.no_backups" = "暂无备份";
+"settings.backup.restore" = "恢复";
+"settings.backup.restore_confirm.title" = "从备份恢复？";
+"settings.backup.restore_confirm.message" = "正在运行的脚本将被停止，当前数据库将被此备份替换。部分备份需要重启应用。";
+"settings.backup.restore_confirm.cancel" = "取消";
+"settings.backup.restore_confirm.confirm" = "恢复";
+"settings.backup.restore_success" = "恢复成功";
+"settings.backup.restore_success.message" = "已从备份中恢复任务和模板。";
+"settings.backup.restore_failed" = "恢复失败";
+"settings.backup.restore_failed.message" = "无法从此备份恢复，备份文件可能已损坏。";
+"settings.backup.delete_confirm.title" = "删除备份？";
+"settings.backup.delete_confirm.message" = "此备份将被永久删除，此操作不可撤销。";
+"settings.backup.success" = "备份成功";
+"settings.backup.success.message" = "数据库已成功备份。";
+"settings.backup.success.no_change.message" = "数据自上次备份以来没有变化，最新一份备份依然有效，本次未生成新文件。";
+"settings.backup.last_backup" = "上次备份";
+"settings.backup.next_backup" = "下次备份";
+"settings.backup.tasks_count" = "%d 个任务";
+"settings.backup.format.legacy" = "旧格式";
+"settings.backup.skipped.title" = "备份已跳过";
+"settings.backup.restoring" = "正在恢复...";
+
+"settings.logs" = "日志";
+"settings.logs.section" = "日志管理";
+"settings.logs.retention" = "保留期限";
+"settings.logs.retention.days" = "天";
+"settings.logs.cleanup" = "清理历史日志";
+"settings.logs.cleanup.confirm.title" = "清理历史日志？";
+"settings.logs.cleanup.confirm.message" = "早于 %d 天的执行日志将被永久删除，此操作不可撤销。";
+"settings.logs.cleanup.cancel" = "取消";
+"settings.logs.cleanup.confirm" = "清理";
+"settings.logs.cleanup.result.title" = "清理完成";
+"settings.logs.cleanup.result.message" = "已删除 %d 条历史日志。";
+
+"settings.updates" = "更新";
+"settings.updates.section" = "自动更新";
+"settings.updates.auto_check" = "自动检查更新";
+"settings.updates.frequency" = "检查频率";
+"settings.updates.frequency.12h" = "每 12 小时";
+"settings.updates.frequency.24h" = "每 24 小时";
+"settings.updates.frequency.3d" = "每 3 天";
+"settings.updates.frequency.1w" = "每周";
+"settings.updates.check_now" = "立即检查";
+"settings.updates.new_version" = "新版本可用: %@";
+
+"settings.about" = "关于";
+"settings.about.section" = "关于 Bear";
+"settings.about.version" = "版本";
+"settings.about.build" = "构建号";
+"settings.about.github" = "GitHub 主页";
+"settings.about.issues" = "报告问题";
+"settings.about.copyright" = "© 2026 iuxt. GPL-3.0 许可证.";
+"settings.about.description" = "一款原生 macOS 定时任务管理应用。无需 crontab，无需 launchd，交给 Bear。";
+
+/* Commands */
+"command.about" = "关于 Bear";
+"command.check_updates" = "检查更新...";
+"command.new_task" = "新建任务";
+"command.import" = "导入任务...";
+"command.export" = "导出任务...";
+"command.task_menu" = "任务";
+"command.run_selected" = "运行选中任务";
+"command.stop_task" = "停止任务";
+"command.toggle_enabled" = "启用/禁用";
+"command.delete_task" = "删除任务";
+"command.show_logs" = "显示日志面板";
+"command.refresh" = "刷新";
+"command.github_home" = "GitHub 主页";
+"command.report_issue" = "报告问题";
+
+/* Clear Logs Confirmation */
+"clear_logs.title" = "清空日志";
+"clear_logs.message" = "确定要清空「%@」的所有日志文件内容吗？文件、执行记录和执行次数将保留，运行中的任务会继续写入新日志。此操作不可撤销。";
+"clear_logs.scheduled.message" = "确定要删除「%@」已结束执行的日志文件和最近执行记录吗？累计执行次数保持不变。正在执行的记录会保留，其日志文件清空后继续写入新输出。此操作不可撤销。";
+"clear_logs.cancel" = "取消";
+"clear_logs.confirm" = "清空";
+
+/* Delete Confirmation */
+"delete.title" = "确认删除";
+"delete.message" = "确定要删除「%@」吗？此操作不可撤销。";
+"delete.cancel" = "取消";
+"delete.confirm" = "删除";
+
+/* Crontab Import */
+"command.import_crontab" = "从系统 Crontab 导入...";
+"crontab.import.title" = "导入系统 Crontab";
+"crontab.import.description" = "选择要导入为 Bear 任务的 crontab 条目。";
+"crontab.import.empty" = "无 Crontab 条目";
+"crontab.import.empty_description" = "系统 crontab 中没有找到活跃的定时任务。";
+"crontab.import.select_all" = "全选";
+"crontab.import.action" = "导入选中";
+"crontab.import.success" = "成功导入 %d 个任务。";
+"crontab.import.done" = "完成";
+"crontab.comment.title" = "是否注释已导入的条目？";
+"crontab.comment.message" = "已导入的条目将在系统 crontab 中被注释掉（不会删除），以避免重复执行。";
+"crontab.comment.yes" = "注释掉";
+"crontab.comment.no" = "保留";
+
+/* Update Dialog */
+"update.available.title" = "新版本的 Bear 已经发布";
+"update.available.message" = "Bear %@ 可供下载，您现在的版本是 %@。要现在下载吗？";
+"update.skip" = "跳过这个版本";
+"update.remind_later" = "稍后提醒我";
+"update.install" = "安装更新";
+"update.downloading.title" = "正在更新 Bear";
+"update.downloading" = "正在下载更新...";
+"update.ready" = "可以开始安装了";
+"update.install_restart" = "安装并重启应用";
+"update.cancel" = "取消";
+"update.check_failed" = "检查更新失败";
+"update.check_failed.hint" = "无法连接更新服务器，请检查网络连接后重试。";
+"update.no_updates" = "已是最新版本！";
+"update.no_updates.message" = "Bear %@ 是当前最新版本。";
+"update.download_error" = "下载失败";
+"update.dmg_error" = "更新失败";
+"update.dmg_error.message" = "下载的磁盘映像已损坏，请重新下载更新。";
+"update.save_failed.title" = "数据未能保存";
+"update.save_failed.message" = "更新前无法保存最近的修改：%@\n\n继续更新可能会丢失未保存的数据。";
+"update.save_failed.continue" = "继续更新";
+"update.save_failed.cancel" = "取消";
+
+"error.save_failed.title" = "保存失败";
+"error.save_failed.message" = "保存修改时出错：\n%@";
+"error.export_failed.title" = "导出失败";
+"error.export_failed.message" = "无法写入导出文件：\n%@";
+"error.import_failed.title" = "导入失败";
+"error.import_read_failed" = "无法读取所选文件：\n%@";
+"error.import_decode_failed" = "文件不是有效的 Bear 导出文件：\n%@";
+"error.import_save_failed" = "导入的任务无法保存：\n%@";
+"error.delete_failed.title" = "删除失败";
+"error.delete_failed.message" = "项目已从界面移除，但更改未能保存。重启后可能会重新出现。\n\n%@";
+
+/* Cron Human Readable */
+"cron.human.every_minute" = "每分钟";
+"cron.human.every_hour" = "每小时";
+"cron.human.daily_midnight" = "每天零点";
+"cron.human.weekly_sunday" = "每周日零点";
+"cron.human.monthly_first" = "每月 1 日零点";
+"recovery.title" = "数据库错误";
+"recovery.message" = "数据库无法打开，您的数据文件已保留。您可以在设置中从备份恢复，或手动定位数据库文件。";
+"recovery.open_settings" = "打开设置";
+"recovery.open_folder" = "显示数据库文件";
+
+/* Action Toast (Run/Stop banners) */
+"toast.action.started" = "已启动";
+"toast.action.stopped" = "已停止";
+
+/* Time */
+/* 后台进程 */
+"task.mode" = "任务类型";
+"task.mode.scheduled" = "定时任务";
+"task.mode.manual" = "手动任务";
+"task.mode.background" = "后台进程";
+"task.mode.scheduled.help" = "按照日期、间隔或 Cron 表达式运行命令。";
+"task.mode.background.help" = "管理长时间运行的进程，支持自动启动、退出重启和输出日志轮转。";
+"schedule.background_service" = "后台进程";
+"tasklist.section.background" = "后台进程";
+"service.lifecycle" = "生命周期";
+"service.auto_start" = "开机自启动";
+"service.auto_start.help" = "开启后会同时启用 Bear 的开机启动，登录系统时自动运行此进程。关闭不会停止当前进程。";
+"service.stopped" = "已停止";
+"service.waiting_restart" = "等待重启";
+"service.restart_policy" = "重启策略";
+"service.restart.never" = "从不";
+"service.restart.on_failure" = "失败时";
+"service.restart.always" = "总是";
+"service.restart_delay" = "重启延迟";
+"service.timeout.help" = "后台进程不设超时，将持续运行，直到手动停止或进程自行退出。";
+"service.log" = "输出日志";
+"service.log.enabled" = "将 stdout 和 stderr 写入文件";
+"service.log.path" = "日志路径（留空使用默认路径）";
+"service.log.max_size" = "单文件最大大小";
+"service.log.rotation_count" = "保留历史文件数";
+"service.log.help" = "当前日志达到大小上限后轮转为 .1，旧文件依次变为 .2、.3。";
+"common.yes" = "是";
+"common.no" = "否";
+
+"time.just_now" = "刚刚";
+
+"clear_logs.failed.title" = "清空日志失败";
+"clear_logs.failed.message" = "无法清空日志文件：%@";
+"task.detail.log_directory" = "日志文件夹";
+
+"crontab.read_failed" = "无法读取 crontab，请检查权限并重新打开此窗口。";
+"crontab.comment.failed" = "任务已导入，但未能更新 crontab。请核对当前条目，避免重复执行。";
+"service.log.invalid" = "请选择普通日志文件或输入新文件路径。";
+"editor.deleted" = "此任务已删除。要将草稿另存为新任务吗？";
+"editor.save_new" = "另存为新任务";

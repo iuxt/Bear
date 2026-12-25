@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 import Testing
-@testable import TaskTickApp
-@testable import TaskTickCore
+@testable import BearApp
+@testable import BearCore
 
 @Suite("Audit fix regressions", .serialized)
 @MainActor
@@ -71,7 +71,7 @@ struct AuditFixRegressionTests {
         ("AUDIT_VALUE=${NOT_EXPANDED} /bin/sh", "${NOT_EXPANDED}")
     ])
     func envShebangExecution(_ arguments: String, _ expected: String) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasktick-env-\(UUID())")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bear-env-\(UUID())")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let file = root.appendingPathComponent("script with 'quote.sh")

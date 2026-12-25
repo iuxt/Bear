@@ -1,6 +1,6 @@
 @preconcurrency import Combine
 import Foundation
-import TaskTickCore
+import BearCore
 
 /// O(1)-per-chunk append-only line buffer. Replaces the previous design that
 /// re-allocated the entire stdout/stderr String on every chunk via

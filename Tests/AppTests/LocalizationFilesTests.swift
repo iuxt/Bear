@@ -14,7 +14,7 @@ struct LocalizationFilesTests {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("Sources/TaskTickCore/Localization")
+            .appendingPathComponent("Sources/BearCore/Localization")
     }
 
     @Test("每个 .lproj 的 Localizable.strings 都能被 Foundation 解析")

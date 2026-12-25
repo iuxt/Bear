@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import TaskTickApp
+@testable import BearApp
 
 @Suite("Incremental UTF-8 streaming")
 struct UTF8StreamDecoderTests {

@@ -3,32 +3,32 @@
 import PackageDescription
 
 let package = Package(
-    name: "TaskTick",
+    name: "Bear",
     defaultLocalization: "en",
     platforms: [
         .macOS(.v14)
     ],
     targets: [
         .target(
-            name: "TaskTickCore",
-            path: "Sources/TaskTickCore",
+            name: "BearCore",
+            path: "Sources/BearCore",
             resources: [
                 .process("Localization")
             ]
         ),
         .executableTarget(
-            name: "TaskTickApp",
+            name: "BearApp",
             dependencies: [
-                "TaskTickCore"
+                "BearCore"
             ],
             path: "Sources",
             // scripts/build.py packages the app icon before signing.
-            exclude: ["TaskTickCore", "Resources/AppIcon.icon", "Resources/AppIcon.icns"],
+            exclude: ["BearCore", "Resources/AppIcon.icon", "Resources/AppIcon.icns"],
             resources: [.copy("Resources/MenuBar")]
         ),
         .testTarget(
-            name: "TaskTickTests",
-            dependencies: ["TaskTickApp", "TaskTickCore"],
+            name: "BearTests",
+            dependencies: ["BearApp", "BearCore"],
             path: "Tests/AppTests"
         )
     ]

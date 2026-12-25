@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TaskTick — Docs</title>
-<meta name="description" content="TaskTick documentation: script notifications.">
+<title>Bear — Docs</title>
+<meta name="description" content="Bear documentation: script notifications.">
 <link rel="icon" type="image/png" href="../icon.png">
 <link rel="apple-touch-icon" href="../icon.png">
 <link rel="preconnect" href="https://fonts.loli.net">
@@ -121,12 +121,12 @@ pre code{font-family:'SF Mono',Menlo,monospace;font-size:.82rem;color:var(--text
 <nav>
   <div class="nav-inner">
     <a href="../" class="nav-brand">
-      <img src="../icon.png" alt="TaskTick">
-      TaskTick
+      <img src="../icon.png" alt="Bear">
+      Bear
     </a>
     <div class="nav-right">
       <a href="../" data-i18n="g_back">← Home</a>
-      <a href="https://github.com/iuxt/TaskTick">GitHub</a>
+      <a href="https://github.com/iuxt/Bear">GitHub</a>
       <div class="lang-wrap">
         <button class="lang-btn" onclick="toggleLangMenu()" aria-label="Language">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>
@@ -148,17 +148,17 @@ pre code{font-family:'SF Mono',Menlo,monospace;font-size:.82rem;color:var(--text
 
     <section id="notifications" class="doc-section">
       <h2 data-i18n="notif_h">Script Notifications</h2>
-      <p data-i18n="notif_intro">A running script can fire its own TaskTick notification at any point: print a sentinel line to stdout and TaskTick turns it into a native banner. The line itself is stripped from the output, so it never shows up in logs or the live view.</p>
+      <p data-i18n="notif_intro">A running script can fire its own Bear notification at any point: print a sentinel line to stdout and Bear turns it into a native banner. The line itself is stripped from the output, so it never shows up in logs or the live view.</p>
 
       <h3 data-i18n="notif_syntax_h">Syntax</h3>
-      <p data-i18n="notif_syntax_p">Print a line that starts with @tasktick:notify (leading whitespace is allowed), followed by a single JSON object. "title" is required; "body" is optional; unknown keys are ignored.</p>
-      <pre><code>@tasktick:notify {"title":"Update found","body":"Downloading v5.5.2"}</code></pre>
+      <p data-i18n="notif_syntax_p">Print a line that starts with @bear:notify (leading whitespace is allowed), followed by a single JSON object. "title" is required; "body" is optional; unknown keys are ignored.</p>
+      <pre><code>@bear:notify {"title":"Update found","body":"Downloading v5.5.2"}</code></pre>
 
       <h3 data-i18n="notif_example_h">Example</h3>
       <pre><code>#!/bin/bash
-echo '@tasktick:notify {"title":"Backup started"}'
+echo '@bear:notify {"title":"Backup started"}'
 # ... do the work ...
-echo '@tasktick:notify {"title":"Backup done","body":"42 files"}'</code></pre>
+echo '@bear:notify {"title":"Backup done","body":"42 files"}'</code></pre>
 
       <h3 data-i18n="notif_notes_h">Notes</h3>
       <ul class="doc-list">
@@ -177,7 +177,7 @@ echo '@tasktick:notify {"title":"Backup done","body":"42 files"}'</code></pre>
     <div class="left">&copy; 2026 <a href="https://github.com/iuxt">iuxt</a> &middot; GPL-3.0</div>
     <div class="right">
       <a href="../">Home</a>
-      <a href="https://github.com/iuxt/TaskTick/issues">Issues</a>
+      <a href="https://github.com/iuxt/Bear/issues">Issues</a>
     </div>
   </div>
 </footer>
@@ -188,9 +188,9 @@ const T = {
     g_back: '← Home',
     toc_notifications: 'Notifications',
     notif_h: 'Script Notifications',
-    notif_intro: 'A running script can fire its own TaskTick notification at any point: print a sentinel line to stdout and TaskTick turns it into a native banner. The line itself is stripped from the output, so it never shows up in logs or the live view.',
+    notif_intro: 'A running script can fire its own Bear notification at any point: print a sentinel line to stdout and Bear turns it into a native banner. The line itself is stripped from the output, so it never shows up in logs or the live view.',
     notif_syntax_h: 'Syntax',
-    notif_syntax_p: 'Print a line that starts with @tasktick:notify (leading whitespace is allowed), followed by a single JSON object. "title" is required; "body" is optional; unknown keys are ignored.',
+    notif_syntax_p: 'Print a line that starts with @bear:notify (leading whitespace is allowed), followed by a single JSON object. "title" is required; "body" is optional; unknown keys are ignored.',
     notif_example_h: 'Example',
     notif_notes_h: 'Notes',
     notif_note_strip: "The directive line is removed from stdout — it won't appear in logs, the live view, or the tee file.",
@@ -202,9 +202,9 @@ const T = {
     g_back: '← 首页',
     toc_notifications: '脚本通知',
     notif_h: '脚本通知',
-    notif_intro: '运行中的脚本可以在任意时刻发出自己的 TaskTick 通知：往 stdout 打印一行 sentinel，TaskTick 就把它变成一条原生横幅。这一行本身会从输出里剥离，不会出现在日志或实时输出中。',
+    notif_intro: '运行中的脚本可以在任意时刻发出自己的 Bear 通知：往 stdout 打印一行 sentinel，Bear 就把它变成一条原生横幅。这一行本身会从输出里剥离，不会出现在日志或实时输出中。',
     notif_syntax_h: '语法',
-    notif_syntax_p: '打印一行以 @tasktick:notify 开头（允许前导空白），后跟一个 JSON 对象。"title" 必填；"body" 可选；未知键会被忽略。',
+    notif_syntax_p: '打印一行以 @bear:notify 开头（允许前导空白），后跟一个 JSON 对象。"title" 必填；"body" 可选；未知键会被忽略。',
     notif_example_h: '示例',
     notif_notes_h: '说明',
     notif_note_strip: '指令行会从 stdout 移除——不会出现在日志、实时输出或 tee 文件里。',
@@ -231,13 +231,13 @@ function applyLang(lang){
 function setLang(lang){
   if(!T[lang]) lang='en';
   applyLang(lang);
-  localStorage.setItem('tasktick-lang', lang);
+  localStorage.setItem('bear-lang', lang);
   document.getElementById('langMenu').classList.remove('show');
   document.querySelector('.lang-btn').classList.remove('active');
 }
 
 (function initLang(){
-  const saved = localStorage.getItem('tasktick-lang');
+  const saved = localStorage.getItem('bear-lang');
   // Supported saved language → render it.
   if(saved && T[saved]){ applyLang(saved); return; }
   // Saved but unsupported here (e.g. 'ja' from the marketing site): show EN

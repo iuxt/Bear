@@ -1,5 +1,5 @@
 import SwiftUI
-import TaskTickCore
+import BearCore
 
 /// Opens the exact file represented by an execution-history row.
 struct LogFileLocationView: View {

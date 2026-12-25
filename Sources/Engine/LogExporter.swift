@@ -2,7 +2,7 @@ import AppKit
 import SwiftData
 import Foundation
 import UniformTypeIdentifiers
-import TaskTickCore
+import BearCore
 
 /// Exports execution logs as plain-text `.log` files.
 ///
@@ -27,7 +27,7 @@ struct LogExporter {
     }
 
     /// Export a batch of logs to a `.zip` archive, one `.log` per entry.
-    /// `nameHint` seeds the archive name (e.g. a task name, or "TaskTick").
+    /// `nameHint` seeds the archive name (e.g. a task name, or "Bear").
     static func exportLogs(_ logs: [ExecutionLog], nameHint: String) {
         guard !logs.isEmpty else { return }
         exportArchive(nameHint: nameHint) { visit in
@@ -38,7 +38,7 @@ struct LogExporter {
     /// Keep the display limit independent of the export. Fetch in batches so
     /// a long retention period doesn't materialize all output at once.
     static func exportHistory(_ descriptor: FetchDescriptor<ExecutionLog>, in context: ModelContext) {
-        exportArchive(nameHint: "TaskTick") { visit in
+        exportArchive(nameHint: "Bear") { visit in
             try context.enumerate(descriptor, batchSize: 100) { try visit($0) }
         }
     }
@@ -88,7 +88,7 @@ struct LogExporter {
                                 logs: LogSource,
                                 to destination: URL) throws {
         let fm = FileManager.default
-        let tmpRoot = fm.temporaryDirectory.appendingPathComponent("tasktick-export-\(UUID().uuidString)", isDirectory: true)
+        let tmpRoot = fm.temporaryDirectory.appendingPathComponent("bear-export-\(UUID().uuidString)", isDirectory: true)
         let dir = tmpRoot.appendingPathComponent(folderName, isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: tmpRoot) }
@@ -184,6 +184,6 @@ struct LogExporter {
         let cleaned = name.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>"))
             .joined(separator: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.isEmpty ? "TaskTick" : cleaned
+        return cleaned.isEmpty ? "Bear" : cleaned
     }
 }

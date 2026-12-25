@@ -1,6 +1,6 @@
 import CoreServices
 import XCTest
-@testable import TaskTickApp
+@testable import BearApp
 
 final class QuitFlowTests: XCTestCase {
 

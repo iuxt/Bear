@@ -1,7 +1,7 @@
 import Testing
 import Foundation
-@testable import TaskTickApp
-@testable import TaskTickCore
+@testable import BearApp
+@testable import BearCore
 
 @Suite("TaskScheduler Tests")
 struct TaskSchedulerTests {

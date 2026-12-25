@@ -1,7 +1,7 @@
 import Testing
 import Foundation
-import TaskTickCore
-@testable import TaskTickApp
+import BearCore
+@testable import BearApp
 
 @Suite("TaskSortOption Tests")
 struct TaskSortOptionTests {

@@ -12,7 +12,7 @@ enum MenuBarIcon {
     private static let resourceBundle: Bundle? = {
         // The packaged app puts the bundle in Contents/Resources. SwiftPM's
         // generated Bundle.module can trap before the system icon fallback runs.
-        let name = "TaskTick_TaskTickApp"
+        let name = "Bear_BearApp"
         let url = Bundle.main.url(forResource: name, withExtension: "bundle")
             ?? Bundle(for: BundleLocator.self).url(forResource: name, withExtension: "bundle")
             ?? Bundle.main.bundleURL.appendingPathComponent("\(name).bundle")

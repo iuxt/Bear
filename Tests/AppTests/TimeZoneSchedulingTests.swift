@@ -1,7 +1,7 @@
 import Testing
 import Foundation
-@testable import TaskTickApp
-@testable import TaskTickCore
+@testable import BearApp
+@testable import BearCore
 
 // Issue #41: per-task time zone. Wall-clock times of a schedule are interpreted
 // in the task's `timeZoneIdentifier` when set, instead of the system time zone.

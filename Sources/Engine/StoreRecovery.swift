@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 import SwiftData
-import TaskTickCore
+import BearCore
 
 /// Stages and validates replacements before touching the live database.
 /// Original store files are preserved beside the database for manual recovery.
@@ -42,7 +42,7 @@ enum StoreRecovery {
         let fm = FileManager.default
         let parent = storeURL.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
-        let staging = parent.appendingPathComponent(".tasktick-recovery-\(UUID().uuidString)")
+        let staging = parent.appendingPathComponent(".bear-recovery-\(UUID().uuidString)")
         try fm.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: staging) }
         try body(staging)
@@ -119,7 +119,7 @@ enum StoreRecovery {
         case rollbackFailed(URL)
         var errorDescription: String? {
             switch self {
-            case .snapshotFailed: "Unable to create a valid TaskTick recovery database."
+            case .snapshotFailed: "Unable to create a valid Bear recovery database."
             case .rollbackFailed(let url): "Rollback failed. Original database files are preserved at \(url.path)."
             }
         }

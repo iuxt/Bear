@@ -1,3 +1,3 @@
 +++
-title = 'TaskTick — A little automation. A lot more time.'
+title = 'Bear — A little automation. A lot more time.'
 +++

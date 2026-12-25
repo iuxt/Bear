@@ -6,7 +6,7 @@ on:
     paths:
       - 'VERSION'
       - 'scripts/version.py'
-      - 'Sources/TaskTickCore/AppVersion.swift'
+      - 'Sources/BearCore/AppVersion.swift'
       - 'website/**'
       - 'scripts/build.py'
       - 'docs/guide/**'
@@ -16,7 +16,7 @@ on:
     paths:
       - 'VERSION'
       - 'scripts/version.py'
-      - 'Sources/TaskTickCore/AppVersion.swift'
+      - 'Sources/BearCore/AppVersion.swift'
       - 'website/**'
       - 'scripts/build.py'
       - 'docs/guide/**'

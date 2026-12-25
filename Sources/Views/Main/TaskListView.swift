@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import TaskTickCore
+import BearCore
 
 enum TaskKindFilter: String, CaseIterable {
     case all
