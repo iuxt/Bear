@@ -17,12 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/iuxt/Bear/releases"><strong>发布记录</strong></a>
-</p>
-
-<p align="center">
-  <a href="https://iuxt.github.io/Bear/">官网</a> ·
-  <a href="https://iuxt.github.io/Bear/guide/">使用文档</a> ·
+  <a href="#从源码构建"><strong>从源码构建</strong></a> ·
+  <a href="#脚本通知">脚本通知</a> ·
+  <a href="https://github.com/iuxt/Bear/releases">发布记录</a> ·
   <a href="README.md">English</a>
 </p>
 
@@ -44,7 +41,7 @@
 - **中英双语** — 支持中英文界面，App 内一键切换
 - **支持 macOS 26** — 液态玻璃视觉特效，旧系统优雅降级
 
-## 系统要求
+## 使用指南
 
 ### 后台程序
 
@@ -59,6 +56,18 @@
 定时任务每次执行都会在 `~/Library/Logs/Bear/iuxt.bear/<任务名>/` 下生成一个独立的 `.log` 文件，与“最近执行”中的记录对应。详情页可打开日志文件夹，单条执行记录可在 Finder 中显示对应文件。任务名中不能用于文件夹名称的字符会替换为 `-`。每次执行的日志文件上限为 10 MiB，达到上限时会在文件末尾注明截断。“最近执行”仍会保留一段末尾输出。
 
 定时任务的“清空日志”会删除已结束执行的 `.log` 文件和“最近执行”记录，并清空界面中的输出；用于调度的累计执行次数保持不变。正在执行的记录会保留，其日志文件原地清空后继续写入新输出。手动任务和后台进程会原地清空日志文件内容（包含轮转文件）。删除执行记录或清理过期日志时，对应文件也会删除。
+
+### 脚本通知
+
+脚本向标准输出写入一行 `@bear:notify` 和 JSON 对象，Bear 就会发送系统通知。必须填写 `title`，`body` 可选。
+
+```bash
+echo '@bear:notify {"title":"备份完成","body":"已复制 42 个文件"}'
+```
+
+Bear 会从日志中移除这行指令。每次运行最多发送 20 条脚本通知，受全局通知开关控制。
+
+## 系统要求
 
 - macOS 14 (Sonoma) 或更高版本
 - Apple Silicon 或 Intel Mac

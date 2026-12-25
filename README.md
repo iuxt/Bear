@@ -17,12 +17,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/iuxt/Bear/releases"><strong>Releases</strong></a>
-</p>
-
-<p align="center">
-  <a href="https://iuxt.github.io/Bear/">Website</a> ·
-  <a href="https://iuxt.github.io/Bear/guide/">Documentation</a> ·
+  <a href="#build-from-source"><strong>Build from source</strong></a> ·
+  <a href="#script-notifications">Script notifications</a> ·
+  <a href="https://github.com/iuxt/Bear/releases">Releases</a> ·
   <a href="README_zh.md">中文文档</a>
 </p>
 
@@ -44,7 +41,7 @@
 - **i18n** — English & Simplified Chinese, switchable in-app
 - **macOS 26 Ready** — liquid glass effects on supported systems
 
-## Requirements
+## User guide
 
 ### Background programs
 
@@ -59,6 +56,18 @@ Use **Start at Login** in the detail view or context menu to launch a background
 Each scheduled execution creates a separate `.log` file under `~/Library/Logs/Bear/iuxt.bear/<task name>/`, matching its Recent Runs entry. Open the log folder from the task detail view or reveal an individual execution's file in Finder. Characters that cannot be used in folder names are replaced with `-`. Each execution file is capped at 10 MiB and ends with a truncation notice when it reaches the limit. Recent Runs keeps a bounded tail of the execution output.
 
 **Clear Logs** deletes completed scheduled executions' `.log` files and Recent Runs records, and clears the displayed output. The execution count used by scheduling is preserved. An active execution keeps its current record and its file is emptied in place so it can continue writing new output. Manual tasks and background processes empty their files in place, including rotation archives. Deleting execution records or cleaning up expired history also removes their files.
+
+### Script notifications
+
+To send a notification from a running script, print `@bear:notify` followed by a JSON object on one line of standard output. Include a `title` and an optional `body`.
+
+```bash
+echo '@bear:notify {"title":"Backup complete","body":"42 files copied"}'
+```
+
+Bear removes the directive from logs. The global notification setting applies, with a limit of 20 script notifications per run.
+
+## Requirements
 
 - macOS 14 (Sonoma) or later
 - Apple Silicon or Intel Mac
