@@ -75,9 +75,13 @@ struct EditorRegressionTests {
         let draft = ScheduledTask(name: "edited", scriptBody: "changed", repeatType: .monthly)
         draft.id = original.id
         draft.serviceLogPath = "/tmp/new.log"
+        draft.isEnabled = !original.isEnabled
+        draft.timeoutSeconds = original.timeoutSeconds
         #expect(throws: CocoaError.self) {
             try TaskEditorCommit.save(draft, existing: original, in: context) { _ in
                 #expect(original.name == "edited")
+                #expect(original.isEnabled == draft.isEnabled)
+                original.timeoutSeconds += 1
                 throw CocoaError(.fileWriteUnknown)
             }
         }
@@ -87,6 +91,8 @@ struct EditorRegressionTests {
         let stored = try #require(tasks.first { $0.name == "existing" })
         #expect(stored.scriptBody == "original" && stored.repeatType == .weekly)
         #expect(stored.executionCount == 6 && stored.serviceLogPath == nil)
+        #expect(stored.isEnabled != draft.isEnabled)
+        #expect(stored.timeoutSeconds == draft.timeoutSeconds + 1)
         #expect(stored.nextRunAt == Date(timeIntervalSince1970: 2_000_000_000))
         #expect(draft.name == "edited")
     }

@@ -8,6 +8,20 @@ import BearCore
 enum TaskEditorCommit {
     enum Failure: Error { case deleted }
 
+    private protocol UndoEdit {
+        @MainActor func restore(on task: ScheduledTask)
+    }
+
+    private struct FieldSnapshot<Value>: UndoEdit {
+        let key: ReferenceWritableKeyPath<ScheduledTask, Value>
+        let value: Value
+
+        @MainActor
+        func restore(on task: ScheduledTask) {
+            task[keyPath: key] = value
+        }
+    }
+
     static func validate(_ task: ScheduledTask?, id: UUID?, in context: ModelContext) throws {
         guard let id else { return }
         guard let task, task.modelContext === context, !task.isDeleted else { throw Failure.deleted }
@@ -24,13 +38,14 @@ enum TaskEditorCommit {
             return draft
         }
         try validate(existing, id: draft.id, in: context)
-        var undo: [@MainActor () -> Void] = []
+        var undo: [any UndoEdit] = []
         @MainActor
         func apply<T: Equatable>(_ key: ReferenceWritableKeyPath<ScheduledTask, T>) {
             let old = existing[keyPath: key]
-            guard old != draft[keyPath: key] else { return }
-            undo.append { existing[keyPath: key] = old }
-            existing[keyPath: key] = draft[keyPath: key]
+            let new = draft[keyPath: key]
+            guard old != new else { return }
+            undo.append(FieldSnapshot(key: key, value: old))
+            existing[keyPath: key] = new
         }
         apply(\.name)
         apply(\.shell)
@@ -79,7 +94,7 @@ enum TaskEditorCommit {
         apply(\.nextRunAt)
         do { try commit(context) }
         catch {
-            for restore in undo.reversed() { restore() }
+            for edit in undo.reversed() { edit.restore(on: existing) }
             throw error
         }
         return existing
