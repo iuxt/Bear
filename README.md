@@ -108,7 +108,9 @@ cd TaskTick
 ./build.sh
 ```
 
-The script builds a Release app for this Mac, quits the running TaskTick instance, installs the new app to `/Applications/TaskTick.app`, and launches it. Xcode or Xcode Command Line Tools is required. It requests an administrator password if the installation directory is not writable.
+Use Xcode or Command Line Tools with the macOS 26 SDK or newer. The app still runs on macOS 14 and later.
+
+The script builds a Release app for this Mac, quits the running TaskTick instance, installs the new app to `/Applications/TaskTick.app`, and launches it. It requests an administrator password if the installation directory is not writable.
 
 ## Website development
 

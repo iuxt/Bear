@@ -20,11 +20,11 @@ struct TimeoutNoticeView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "clock.badge.exclamationmark")
+                .foregroundStyle(.orange)
             Text(message)
             Spacer(minLength: 0)
         }
         .font(.subheadline)
-        .foregroundStyle(.orange)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(

@@ -187,6 +187,7 @@ struct TaskEditorView: View {
         // tabs even in German (longest labels) instead of collapsing into the
         // "»" overflow menu (issue #39 item 1).
         .frame(width: 720)
+        .navigationTitle(L10n.tr(isEditing ? "editor.title.edit" : "editor.title.new"))
         .fixedSize(horizontal: true, vertical: true)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
@@ -500,6 +501,8 @@ struct TaskEditorView: View {
                         .font(.system(size: 12, design: .monospaced))
                         .frame(minHeight: 60)
                         .scrollContentBackground(.hidden)
+                        .padding(4)
+                        .textSurface()
                 }
             } header: {
                 Text(L10n.tr("editor.pre_run.section"))
@@ -547,11 +550,12 @@ struct TaskEditorView: View {
                             let visible = String(content.prefix(2000))
                             Text(visible + (scriptPreviewTruncated || content.count > 2000 ? "\n..." : ""))
                                 .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .textSelection(.enabled)
+                                .padding(8)
                         }
                         .frame(maxHeight: 200)
+                        .textSurface()
                     }
                 }
 
@@ -703,6 +707,8 @@ struct TaskEditorView: View {
                         .font(.system(size: 12, design: .monospaced))
                         .frame(minHeight: 60)
                         .scrollContentBackground(.hidden)
+                        .padding(4)
+                        .textSurface()
                 }
             } header: {
                 Text(L10n.tr("editor.notify_template"))

@@ -17,15 +17,19 @@ extension ExecutionStatus {
 
 /// A small badge displaying execution status with color and icon.
 struct StatusBadge: View {
+    @Environment(\.backgroundProminence) private var backgroundProminence
     let status: ExecutionStatus
     var compact: Bool = false
 
-    var color: Color { status.color }
+    private var color: Color {
+        backgroundProminence == .increased ? .primary : status.color
+    }
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: status.iconName)
                 .font(.caption2)
+                .foregroundStyle(color)
                 .scaleEffect(status.iconScale)
             if !compact {
                 Text(status.displayName)
@@ -33,7 +37,8 @@ struct StatusBadge: View {
                     .fontWeight(.medium)
             }
         }
-        .foregroundStyle(color)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(status.displayName)
         .padding(.horizontal, compact ? 6 : 8)
         .padding(.vertical, 3)
         .background(color.opacity(0.1), in: Capsule())

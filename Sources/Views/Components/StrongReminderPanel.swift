@@ -42,7 +42,7 @@ final class StrongReminderPanel {
 
         let panel = NSPanel(
             contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: panelHeight),
-            styleMask: [.titled, .nonactivatingPanel, .hudWindow],
+            styleMask: [.titled, .nonactivatingPanel, .utilityWindow],
             backing: .buffered,
             defer: false
         )
@@ -118,7 +118,7 @@ struct StrongReminderView: View {
                 Button(L10n.tr("strong_reminder.dismiss")) {
                     onDismiss()
                 }
-                .keyboardShortcut(.return, modifiers: [])
+                .keyboardShortcut(.defaultAction)
                 .controlSize(.large)
                 .pointerCursor()
             }

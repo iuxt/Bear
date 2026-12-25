@@ -8,15 +8,15 @@ struct SudoNoticeView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "terminal")
+                .foregroundStyle(.orange)
             VStack(alignment: .leading, spacing: 4) {
                 Text(L10n.tr("log.detail.sudo_notice"))
                 Text(L10n.tr("log.detail.sudo_notice_fix"))
-                    .opacity(0.85)
+                    .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
         .font(.subheadline)
-        .foregroundStyle(.orange)
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(

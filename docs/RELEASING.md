@@ -18,6 +18,12 @@ Commit `VERSION` and both files synchronized by the script. A push to `main`
 that changes `VERSION` triggers the macOS release workflow, which creates the
 tag. Re-running the workflow on the tagged commit republishes that release.
 
+Use `./build.sh` for local installs and `./scripts/build.py --macos-release`
+for DMGs. Both pass the macOS 14.0 deployment target and the active macOS
+SDK version (26 or later) to the linker and verify them before signing.
+With some Swift toolchains, a plain `swift build` records 14.0 for both
+values, causing macOS to display the older menu bar window style.
+
 The release workflow supports two modes:
 
 - With Apple credentials, releases use a **Developer ID Application**

@@ -50,25 +50,19 @@ private struct GlobalHistory: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
-                // Filter chips
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        FilterChip(label: L10n.tr("log.filter.all"), isSelected: statusFilter == nil) {
-                            statusFilter = nil
-                        }
+                HStack {
+                    Picker(L10n.tr("log.detail.status"), selection: $statusFilter) {
+                        Text(L10n.tr("log.filter.all")).tag(nil as ExecutionStatus?)
                         ForEach(ExecutionStatus.allCases, id: \.self) { status in
-                            FilterChip(
-                                label: status.displayName,
-                                color: status.color,
-                                isSelected: statusFilter == status
-                            ) {
-                                statusFilter = (statusFilter == status) ? nil : status
-                            }
+                            Label(status.displayName, systemImage: status.iconName)
+                                .tag(Optional(status))
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .pickerStyle(.menu)
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
 
                 if filteredLogs.isEmpty {
                     Spacer()
@@ -177,28 +171,6 @@ private struct GlobalHistory: View {
         selection = successor.map { [$0] } ?? []
     }
 
-}
-
-struct FilterChip: View {
-    let label: String
-    var color: Color = .accentColor
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .font(.caption)
-                .fontWeight(isSelected ? .semibold : .regular)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(isSelected ? color.opacity(0.15) : Color.clear, in: Capsule())
-                .overlay(Capsule().stroke(isSelected ? color.opacity(0.5) : Color.secondary.opacity(0.2), lineWidth: 1))
-                .foregroundStyle(isSelected ? color : .secondary)
-        }
-        .buttonStyle(.plain)
-        .pointerCursor()
-    }
 }
 
 struct LogListRow: View {

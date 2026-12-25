@@ -18,7 +18,7 @@ struct ServiceLiveOutputCard: View {
             .compactMap { $0?.isEmpty == false ? $0 : nil }
             .joined(separator: "\n")
 
-        GlassCard {
+        ContentCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label(L10n.tr("task.detail.live_output"), systemImage: "text.alignleft")
@@ -49,8 +49,7 @@ struct ServiceLiveOutputCard: View {
                                 font: .monospacedSystemFont(ofSize: 11, weight: .regular))
                         .id(task.id)
                         .frame(height: 220)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.04)))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.separator, lineWidth: 0.5))
+                        .textSurface()
                 }
 
                 if !output.isEmpty {

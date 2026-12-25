@@ -139,7 +139,7 @@ private struct TaskLogHistory: View {
                             if let ms = log.durationMs {
                                 Text(ExecutionLog.formatDuration(ms))
                                     .font(.caption2)
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(.secondary)
                                     .monospacedDigit()
                             }
                         }
@@ -248,7 +248,7 @@ private struct LogDetailContent: View {
             // Metadata is short and fixed — no scroller, so it can't get
             // greedy and steal height from the output pane below.
             VStack(alignment: .leading, spacing: 16) {
-                GlassCard {
+                ContentCard {
                     VStack(spacing: 8) {
                         row(L10n.tr("log.detail.trigger"), value: log.triggeredBy.displayName)
 
@@ -296,28 +296,10 @@ private struct LogDetailContent: View {
                 .joined(separator: "\n")
             if !combined.isEmpty {
                 let isFailure = log.status == .failure || log.status == .timeout
-                VStack(alignment: .leading, spacing: 6) {
-                    Label(L10n.tr("log.detail.output"),
-                          systemImage: isFailure ? "exclamationmark.triangle" : "text.alignleft")
-                        .font(.headline)
-                        .foregroundStyle(isFailure ? Color.red : Color.primary)
-                    // Always virtualized — completed logs can carry up to
-                    // 512KB of stdout from SwiftData and SwiftUI Text
-                    // chokes on layout regardless of whether it's live.
-                    // No maxHeight: the pane grows with the window.
-                    LogTextView(text: combined,
-                                font: .monospacedSystemFont(ofSize: 11, weight: .regular))
-                        .frame(minHeight: 120, maxHeight: .infinity)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 8)
-                            .fill(isFailure ? Color.red.opacity(0.04) : Color.black.opacity(0.04)))
-                        .overlay(RoundedRectangle(cornerRadius: 8)
-                            .stroke(isFailure ? Color.red.opacity(0.2) : Color(nsColor: .separatorColor), lineWidth: 0.5))
-                }
-                .padding(.horizontal)
-                .padding(.bottom)
-                .frame(maxHeight: .infinity)
+                OutputSection(content: combined, isFailure: isFailure)
+                    .padding(.horizontal)
+                    .padding(.bottom)
+                    .frame(maxHeight: .infinity)
             }
         }
     }

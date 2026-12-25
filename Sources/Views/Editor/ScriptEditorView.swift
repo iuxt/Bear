@@ -10,29 +10,36 @@ struct ScriptEditorView: View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topTrailing) {
                 CodeTextEditor(text: $scriptBody)
+                    .padding(.trailing, 40)
                     .frame(minHeight: 140, maxHeight: 280)
+                    .textSurface()
 
-                Button {
-                    showExpandedEditor = true
-                } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .padding(6)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4))
-                }
-                .buttonStyle(.plain)
-                .padding(8)
-                .pointerCursor()
-                .help(L10n.tr("editor.script.expand"))
+                expandButton
+                    .padding(8)
+                    .pointerCursor()
+                    .help(L10n.tr("editor.script.expand"))
             }
 
             Text(L10n.tr("editor.script.placeholder"))
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
         .sheet(isPresented: $showExpandedEditor) {
             ExpandedScriptEditor(scriptBody: $scriptBody)
+        }
+    }
+
+    @ViewBuilder
+    private var expandButton: some View {
+        let button = Button(L10n.tr("editor.script.expand"), systemImage: "arrow.up.left.and.arrow.down.right") {
+            showExpandedEditor = true
+        }
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.circle)
+        if #available(macOS 26, *) {
+            button.buttonStyle(.glass)
+        } else {
+            button.buttonStyle(.bordered)
         }
     }
 }
@@ -59,7 +66,8 @@ struct ExpandedScriptEditor: View {
             Divider()
 
             CodeTextEditor(text: $scriptBody)
-                .padding(8)
+                .textSurface()
+                .padding(12)
         }
         .frame(width: 680, height: 480)
     }

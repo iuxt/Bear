@@ -73,8 +73,8 @@ struct MenuBarView: View {
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
                 .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.primary.opacity(isHoveringHeader ? 0.05 : 0.00001))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(isHoveringHeader ? 0.1 : 0))
                 )
             }
             .buttonStyle(.plain)
@@ -103,7 +103,7 @@ struct MenuBarView: View {
                         HStack {
                             Text(L10n.tr("menubar.upcoming"))
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                         }
                         .padding(.horizontal, 10)
@@ -118,7 +118,7 @@ struct MenuBarView: View {
                         HStack {
                             Text(L10n.tr("task.mode.background"))
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                             Spacer()
                         }
                         .padding(.horizontal, 10)
@@ -202,8 +202,8 @@ struct MenuBarFooterButton<Trailing: View>: View {
             .padding(.vertical, 6)
             .contentShape(Rectangle())
             .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.primary.opacity(isHovering ? 0.05 : 0.00001))
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(isHovering ? 0.1 : 0))
             )
         }
         .buttonStyle(.plain)
@@ -303,7 +303,7 @@ struct MenuBarTaskRow: View {
             } else if task.isManualOnly {
                 Image(systemName: "play.circle")
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             } else if let nextRun = task.nextRunAt {
                 Text(nextRun, style: .relative)
                     .font(.caption)
@@ -315,8 +315,8 @@ struct MenuBarTaskRow: View {
         .padding(.vertical, 6)
         .contentShape(Rectangle())
         .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.primary.opacity(isHovering ? 0.05 : 0.00001))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(isHovering ? 0.1 : 0))
         )
         .onHover { hovering in
             isHovering = hovering

@@ -36,15 +36,12 @@ struct LogDetailView: View {
             VStack(alignment: .leading, spacing: 20) {
                 // Header
                 HStack(alignment: .top, spacing: 14) {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(statusGradient)
+                    Image(systemName: log.status.iconName)
+                        .font(.title2)
+                        .scaleEffect(log.status.iconScale)
+                        .foregroundStyle(log.status.color)
                         .frame(width: 44, height: 44)
-                        .overlay {
-                            Image(systemName: log.status.iconName)
-                                .font(.title3)
-                                .scaleEffect(log.status.iconScale)
-                                .foregroundStyle(.white)
-                        }
+                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
 
                     VStack(alignment: .leading, spacing: 4) {
                         Text(log.task?.name ?? L10n.tr("log.unknown_task"))
@@ -63,7 +60,7 @@ struct LogDetailView: View {
                 Divider()
 
                 // Info card
-                GlassCard {
+                ContentCard {
                     VStack(alignment: .leading, spacing: 10) {
                         Label(L10n.tr("log.detail.title"), systemImage: "info.circle")
                             .font(.headline)
@@ -102,7 +99,7 @@ struct LogDetailView: View {
 
                 // Running indicator
                 if log.status == .running {
-                    GlassCard {
+                    ContentCard {
                         HStack {
                             Text(L10n.tr("status.running"))
                                 .font(.subheadline)
@@ -125,32 +122,12 @@ struct LogDetailView: View {
                 // Always use the virtualized view: completed logs can store
                 // up to 512KB of stdout and SwiftUI's `Text` still chokes
                 // on layout for big strings even when there's no streaming.
-                OutputSection(
-                    title: L10n.tr("log.detail.output"),
-                    content: combined,
-                    icon: isFailure ? "exclamationmark.triangle" : "text.alignleft",
-                    color: isFailure ? .red : .primary
-                )
-                .padding(.horizontal, 20)
-                .padding(.bottom, 20)
-                .frame(maxHeight: .infinity)
+                OutputSection(content: combined, isFailure: isFailure)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 20)
+                    .frame(maxHeight: .infinity)
             }
         }
-    }
-
-    private var statusGradient: LinearGradient {
-        let color: Color = switch log.status {
-        case .running: .blue
-        case .success: .green
-        case .failure: .red
-        case .timeout: .orange
-        case .cancelled: .gray
-        }
-        return LinearGradient(
-            colors: [color, color.opacity(0.7)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
     }
 
     private func infoRow(_ label: String, value: String) -> some View {
@@ -167,17 +144,19 @@ struct LogDetailView: View {
 }
 
 struct OutputSection: View {
-    let title: String
     let content: String
-    let icon: String
-    var color: Color = .primary
+    let isFailure: Bool
 
     var body: some View {
-        GlassCard {
+        ContentCard {
             VStack(alignment: .leading, spacing: 10) {
-                Label(title, systemImage: icon)
-                    .font(.headline)
-                    .foregroundStyle(color == .primary ? .primary : color)
+                Label {
+                    Text(L10n.tr("log.detail.output"))
+                } icon: {
+                    Image(systemName: isFailure ? "exclamationmark.triangle" : "text.alignleft")
+                        .foregroundStyle(isFailure ? Color.red : .primary)
+                }
+                .font(.headline)
 
                 // No maxHeight — the pane grows with the window so a taller
                 // window shows more lines (issue #42). LogTextView is
@@ -185,15 +164,7 @@ struct OutputSection: View {
                 LogTextView(text: content)
                     .frame(minHeight: 120, maxHeight: .infinity)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(.black.opacity(0.04))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .stroke(.separator, lineWidth: 0.5)
-                    )
+                    .textSurface()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }

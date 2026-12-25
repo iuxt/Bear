@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   release:
-    # GlassCard uses the macOS 26 SwiftUI glassEffect API. The deployment
+    # Floating controls use the macOS 26 SwiftUI glass APIs. The deployment
     # target remains macOS 14, but compiling that guarded code requires SDK 26.
     runs-on: macos-26
     timeout-minutes: 60

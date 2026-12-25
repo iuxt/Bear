@@ -23,6 +23,8 @@ DEFAULT_IMAGE = "registry.cn-hangzhou.aliyuncs.com/iuxt/tasktick"
 SITE_BASE = "https://iuxt.github.io/TaskTick/"
 SITE_OUTPUT = ROOT / "website/public"
 INSTALL_ROOT = Path("/Applications")
+MACOS_DEPLOYMENT_TARGET = "14.0"
+MIN_MACOS_SDK = 26
 
 
 def run(*command, env=None):
@@ -63,11 +65,8 @@ def docker_build(version, args):
 
 
 def package_icon(resources, minimum_version):
-    sdk = output("xcrun", "--sdk", "macosx", "--show-sdk-version")
     # /usr/bin/actool can be a shim even when only Command Line Tools are installed.
-    if int(sdk.split(".")[0]) < 26 or subprocess.run(
-        ("xcrun", "--find", "actool"), capture_output=True
-    ).returncode:
+    if subprocess.run(("xcrun", "--find", "actool"), capture_output=True).returncode:
         shutil.copy2(ROOT / "Sources/Resources/AppIcon.icns", resources)
         return {"CFBundleIconFile": "AppIcon"}
 
@@ -100,7 +99,7 @@ def package_app(bundle, binary_dir, version, build_number):
         "CFBundleExecutable": "TaskTick",
         "CFBundleDevelopmentRegion": "en",
         "CFBundleInfoDictionaryVersion": "6.0",
-        "LSMinimumSystemVersion": "14.0",
+        "LSMinimumSystemVersion": MACOS_DEPLOYMENT_TARGET,
         "LSApplicationCategoryType": "public.app-category.developer-tools",
         "NSPrincipalClass": "NSApplication",
         "NSSupportsAutomaticTermination": True,
@@ -113,13 +112,34 @@ def package_app(bundle, binary_dir, version, build_number):
         plistlib.dump(info, plist)
 
 
+def verify_macos_versions(executable, sdk):
+    commands = output("xcrun", "otool", "-l", executable)
+    versions = re.search(r"cmd LC_BUILD_VERSION\s+cmdsize \d+\s+platform \S+\s+"
+                         r"minos ([\d.]+)\s+sdk ([\d.]+)", commands)
+    if not versions:
+        raise ValueError(f"Missing LC_BUILD_VERSION in {executable}")
+    minimum, linked_sdk = versions.groups()
+    if minimum != MACOS_DEPLOYMENT_TARGET or linked_sdk != sdk:
+        raise ValueError(f"{executable}: expected macOS {MACOS_DEPLOYMENT_TARGET} / SDK {sdk}, "
+                         f"found macOS {minimum} / SDK {linked_sdk}")
+    print(f"Verified {executable.name}: macOS {minimum}, SDK {linked_sdk}", flush=True)
+
+
 def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, identity=None, env=None):
+    sdk = output("xcrun", "--sdk", "macosx", "--show-sdk-version", env=env)
+    if int(sdk.split(".")[0]) < MIN_MACOS_SDK:
+        raise ValueError(f"TaskTick requires macOS SDK {MIN_MACOS_SDK} or newer, found {sdk}")
     command = ["swift", "build", "--configuration", "release", "--product", "TaskTickApp",
                "--build-path", build_dir]
+    # Swift Build can record the deployment target as the SDK, which makes
+    # macOS use the legacy menu bar window appearance even on a new OS.
+    for flag in ("-platform_version", "macos", MACOS_DEPLOYMENT_TARGET, sdk):
+        command.extend(("-Xlinker", flag))
     if arch:
         command.extend(("--arch", arch))
     run(*command, env=env)
     binary_dir = Path(output(*command, "--show-bin-path", env=env))
+    verify_macos_versions(binary_dir / "TaskTickApp", sdk)
     package_app(bundle, binary_dir, version, build_number)
 
     signing_options = ("--options", "runtime", "--timestamp") if identity else ()

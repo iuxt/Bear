@@ -107,7 +107,9 @@ cd TaskTick
 ./build.sh
 ```
 
-脚本会构建本机架构的 Release 版本，退出正在运行的 TaskTick，安装到 `/Applications/TaskTick.app`，清理临时文件并自动启动。首次构建需要安装 Xcode 或 Xcode Command Line Tools；安装目录不可写时会请求管理员密码。
+构建需要安装包含 macOS 26 或更高版本 SDK 的 Xcode 或 Command Line Tools。应用仍支持 macOS 14 及以上版本。
+
+脚本会构建本机架构的 Release 版本，退出正在运行的 TaskTick，安装到 `/Applications/TaskTick.app`，清理临时文件并自动启动。安装目录不可写时会请求管理员密码。
 
 ## 官网开发
 

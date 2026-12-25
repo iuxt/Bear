@@ -34,15 +34,13 @@ enum ToastIcon: Equatable {
         }
     }
 
-    func tint(isDark: Bool) -> Color {
+    var tint: Color {
         switch self {
         case .none: .clear
-        case .success: Color(red: 0.13, green: 0.63, blue: 0.35)
-        case .info: isDark ? Color(red: 0.50, green: 0.73, blue: 1.00) : Color(red: 0.00, green: 0.31, blue: 0.78)
-        case .error: Color(red: 0.90, green: 0.35, blue: 0.30)
-        case .running: Color(red: 0.20, green: 0.55, blue: 0.95)
-        case .stopped: Color(red: 0.85, green: 0.35, blue: 0.30)
-        case .restart: Color(red: 0.55, green: 0.45, blue: 0.85)
+        case .success: .green
+        case .info, .running: .blue
+        case .error, .stopped: .red
+        case .restart: .purple
         }
     }
 }
@@ -52,45 +50,24 @@ enum ToastIcon: Equatable {
 struct ToastView: View {
     let descriptor: ToastDescriptor
 
-    @Environment(\.colorScheme) private var colorScheme
-    private var isDark: Bool { colorScheme == .dark }
-
     var body: some View {
         HStack(spacing: 10) {
             if let name = descriptor.icon.systemImageName {
                 Image(systemName: name)
                     .font(.system(size: 14))
-                    .foregroundStyle(descriptor.icon.tint(isDark: isDark))
+                    .foregroundStyle(descriptor.icon.tint)
             }
             Text(descriptor.message)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(textColor)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
         }
         .frame(minHeight: 22)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(
-            Capsule()
-                .fill(panelFill)
-                .shadow(color: shadowColor, radius: 18, y: 6)
-                .shadow(color: shadowColor.opacity(0.5), radius: 4, y: 1)
-        )
-        .overlay(Capsule().stroke(panelStroke, lineWidth: 0.5))
-        .fixedSize()
-    }
-
-    private var panelFill: Color {
-        isDark ? Color(red: 0.17, green: 0.17, blue: 0.19) : Color(red: 0.99, green: 0.99, blue: 0.98)
-    }
-    private var panelStroke: Color {
-        isDark ? Color.white.opacity(0.07) : Color.black.opacity(0.05)
-    }
-    private var textColor: Color {
-        isDark ? Color(red: 0.93, green: 0.93, blue: 0.94) : Color(red: 0.08, green: 0.09, blue: 0.11)
-    }
-    private var shadowColor: Color {
-        isDark ? Color.black.opacity(0.48) : Color.black.opacity(0.14)
+        .floatingSurface(in: Capsule())
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 20)
     }
 }
 
@@ -202,6 +179,7 @@ final class ToastCenterState: ObservableObject {
 
 struct ToastHost: View {
     static let bottomInset: CGFloat = 56
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var state: ToastCenterState
 
     var body: some View {
@@ -209,7 +187,7 @@ struct ToastHost: View {
             Spacer(minLength: 0)
             if let descriptor = state.current {
                 ToastView(descriptor: descriptor)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     .id(descriptor.message)
             }
             Color.clear.frame(height: Self.bottomInset)

@@ -315,7 +315,7 @@ struct SettingsView: View {
                             .font(.callout)
                     }
                     .padding(24)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .floatingSurface(in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 }
                 .ignoresSafeArea()
                 .allowsHitTesting(true)

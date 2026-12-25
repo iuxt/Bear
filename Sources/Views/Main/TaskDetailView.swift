@@ -10,8 +10,12 @@ struct TaskDetailView: View {
     @State private var showingDeleteAlert = false
     @State private var showingClearLogsAlert = false
     @State private var isScriptExpanded = false
-    @State private var showingTaskLogs = false
-    @State private var selectedLogIdForSheet: UUID?
+    // Present the selection and sheet together, including on first presentation.
+    private struct LogSheet: Identifiable {
+        let id = UUID()
+        let selectedLogID: UUID?
+    }
+    @State private var logSheet: LogSheet?
     @State private var cachedFileContent: String?
     @State private var fileWatcher: FileWatcher?
     @State private var hoveredLogID: UUID?
@@ -33,13 +37,10 @@ struct TaskDetailView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            headerSection
-                .padding(.vertical)
-            Divider()
-                .padding(.horizontal)
+        ScrollView {
+            VStack(spacing: 16) {
+                headerSection
 
-            ScrollView {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
                         scheduleCard
@@ -60,10 +61,10 @@ struct TaskDetailView: View {
                     }
                     .frame(width: 300, alignment: .top)
                 }
-                .padding(.horizontal)
-                .padding(.vertical)
             }
+            .padding()
         }
+        .toolbar { taskActions }
         .onAppear {
             loadFileContent()
             startFileWatcher()
@@ -76,8 +77,8 @@ struct TaskDetailView: View {
             loadFileContent()
             startFileWatcher()
         }
-        .sheet(isPresented: $showingTaskLogs) {
-            TaskLogsView(task: task, initialSelectedLogId: selectedLogIdForSheet)
+        .sheet(item: $logSheet) { sheet in
+            TaskLogsView(task: task, initialSelectedLogId: sheet.selectedLogID)
         }
         .alert(L10n.tr("clear_logs.title"), isPresented: $showingClearLogsAlert) {
             Button(L10n.tr("clear_logs.cancel"), role: .cancel) {}
@@ -126,117 +127,91 @@ struct TaskDetailView: View {
     // MARK: - Header
 
     private var headerSection: some View {
-        VStack(spacing: 8) {
-            HStack(alignment: .top, spacing: 16) {
-                // Task icon
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(task.isEnabled ? Color.accentColor.gradient : Color.gray.opacity(0.2).gradient)
-                    .frame(width: 48, height: 48)
-                    .overlay {
-                        Image(systemName: "terminal")
-                            .font(.title3)
-                            .foregroundStyle(task.isEnabled ? .white : .secondary)
-                    }
+        HStack(spacing: 14) {
+            Image(systemName: task.isBackgroundService ? "terminal" : "calendar.badge.clock")
+                .font(.title2)
+                .foregroundStyle(task.isEnabled ? Color.accentColor : .secondary)
+                .frame(width: 44, height: 44)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(task.name)
-                        .font(.title2)
-                        .fontWeight(.bold)
-
-                    HStack(spacing: 12) {
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(isWaitingForRestart ? .orange : ((task.isBackgroundService ? isRunning : task.isEnabled) ? .green : .gray.opacity(0.4)))
-                                .frame(width: 8, height: 8)
-                            Text(task.isBackgroundService
-                                 ? L10n.tr(isWaitingForRestart ? "service.waiting_restart" : (isRunning ? "status.running" : "service.stopped"))
-                                 : L10n.tr(task.isEnabled ? "task.status.enabled" : "task.status.disabled"))
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Text("·")
-                            .foregroundStyle(.quaternary)
-
-                        Text(task.scheduleDescription)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-
-                        Spacer()
-
-                        // Action buttons
-                        HStack(spacing: 8) {
-                            if task.isBackgroundService {
-                                ServiceAutoStartToggle(task: task)
-                                    .controlSize(.small)
-                            } else {
-                                Button {
-                                    toggleTaskEnabled(task, context: modelContext)
-                                } label: {
-                                    Label(
-                                        task.isEnabled ? L10n.tr("task.detail.disable") : L10n.tr("task.detail.enable"),
-                                        systemImage: task.isEnabled ? "pause.circle" : "play.circle"
-                                    )
-                                }
-                                .tint(task.isEnabled ? .orange : .green)
-                                .pointerCursor()
-                            }
-
-                            if isRunning || isWaitingForRestart {
-                                Button {
-                                    ScriptExecutor.shared.cancel(taskId: task.id)
-                                    ActionToast.notify(.stopped(taskName: task.name), wantsBanner: task.notifyOnAction)
-                                } label: {
-                                    Label(L10n.tr("task.detail.stop"), systemImage: "stop.fill")
-                                }
-                                .tint(.red)
-                                .pointerCursor()
-                            } else {
-                                Button {
-                                    Task {
-                                        _ = await ScriptExecutor.shared.execute(task: task, modelContext: modelContext)
-                                    }
-                                    ActionToast.notify(.started(taskName: task.name), wantsBanner: task.notifyOnAction)
-                                } label: {
-                                    Label(L10n.tr("task.detail.run"), systemImage: "play.fill")
-                                }
-                                .pointerCursor()
-                            }
-
-                            Button {
-                                EditorState.shared.openEdit(task)
-                                openWindow(id: "editor")
-                            } label: {
-                                Label(L10n.tr("task.detail.edit"), systemImage: "pencil")
-                            }
-                            .pointerCursor()
-
-                            Button {
-                                showingClearLogsAlert = true
-                            } label: {
-                                Label(L10n.tr("clear_logs.title"), systemImage: "trash.circle")
-                            }
-                            .pointerCursor()
-
-                            Button(role: .destructive) {
-                                showingDeleteAlert = true
-                            } label: {
-                                Label(L10n.tr("task.detail.delete"), systemImage: "trash")
-                            }
-                            .pointerCursor()
-                        }
-                        .controlSize(.regular)
-                    }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(task.name)
+                    .font(.title2.bold())
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(isWaitingForRestart ? .orange : ((task.isBackgroundService ? isRunning : task.isEnabled) ? .green : .gray))
+                        .frame(width: 8, height: 8)
+                    Text(task.isBackgroundService
+                         ? L10n.tr(isWaitingForRestart ? "service.waiting_restart" : (isRunning ? "status.running" : "service.stopped"))
+                         : L10n.tr(task.isEnabled ? "task.status.enabled" : "task.status.disabled"))
+                    Text("·")
+                    Text(task.scheduleDescription)
                 }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+            if task.isBackgroundService {
+                ServiceAutoStartToggle(task: task)
+                    .controlSize(.small)
+            } else {
+                Button {
+                    toggleTaskEnabled(task, context: modelContext)
+                } label: {
+                    Label(
+                        task.isEnabled ? L10n.tr("task.detail.disable") : L10n.tr("task.detail.enable"),
+                        systemImage: task.isEnabled ? "pause.circle" : "play.circle"
+                    )
+                }
+                .tint(task.isEnabled ? .orange : .green)
+                .pointerCursor()
             }
         }
-        .padding(.horizontal)
+    }
+
+    @ToolbarContentBuilder
+    private var taskActions: some ToolbarContent {
+        ToolbarItemGroup(placement: .automatic) {
+            if isRunning || isWaitingForRestart {
+                Button(L10n.tr("task.detail.stop"), systemImage: "stop.fill") {
+                    ScriptExecutor.shared.cancel(taskId: task.id)
+                    ActionToast.notify(.stopped(taskName: task.name), wantsBanner: task.notifyOnAction)
+                }
+                .help(L10n.tr("task.detail.stop"))
+            } else {
+                Button(L10n.tr("task.detail.run"), systemImage: "play.fill") {
+                    Task {
+                        _ = await ScriptExecutor.shared.execute(task: task, modelContext: modelContext)
+                    }
+                    ActionToast.notify(.started(taskName: task.name), wantsBanner: task.notifyOnAction)
+                }
+                .help(L10n.tr("task.detail.run"))
+            }
+
+            Button(L10n.tr("task.detail.edit"), systemImage: "pencil") {
+                EditorState.shared.openEdit(task)
+                openWindow(id: "editor")
+            }
+            .help(L10n.tr("task.detail.edit"))
+
+            Menu(L10n.tr("command.task_menu"), systemImage: "ellipsis.circle") {
+                Button(L10n.tr("clear_logs.title"), systemImage: "trash.circle", role: .destructive) {
+                    showingClearLogsAlert = true
+                }
+                Divider()
+                Button(L10n.tr("task.detail.delete"), systemImage: "trash", role: .destructive) {
+                    showingDeleteAlert = true
+                }
+            }
+            .help(L10n.tr("command.task_menu"))
+        }
     }
 
     // MARK: - Schedule Card
 
     private var scheduleCard: some View {
-        GlassCard {
+        ContentCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label(L10n.tr("task.detail.schedule"), systemImage: "calendar.badge.clock")
                     .font(.headline)
@@ -352,7 +327,7 @@ struct TaskDetailView: View {
     // MARK: - Script Card
 
     private var scriptCard: some View {
-        GlassCard {
+        ContentCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label(L10n.tr("task.detail.script"), systemImage: "terminal")
                     .font(.headline)
@@ -414,14 +389,7 @@ struct TaskDetailView: View {
                         .pointerCursor()
                     }
                 }
-                .background(
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(.black.opacity(0.04))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(.separator, lineWidth: 0.5)
-                )
+                .textSurface()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -452,7 +420,7 @@ struct TaskDetailView: View {
             return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
         }()
 
-        return GlassCard {
+        return ContentCard {
             VStack(alignment: .leading, spacing: 12) {
                 Label(L10n.tr(isDirectory ? "task.detail.log_directory" : "task.detail.live_log_file"),
                       systemImage: isDirectory ? "folder" : "doc.text.below.ecg")
@@ -472,20 +440,13 @@ struct TaskDetailView: View {
                         if !fileSize.isEmpty {
                             Text(fileSize)
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(.black.opacity(0.04))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(.separator, lineWidth: 0.5)
-                    )
+                    .textSurface()
 
                     HStack(spacing: 8) {
                         Button {
@@ -545,7 +506,7 @@ struct TaskDetailView: View {
     private var recentLogsCard: some View {
         let logs = recentLogs.filter { $0.modelContext != nil }
         let total = (try? modelContext.fetchCount(ExecutionLog.history(for: task.id))) ?? logs.count
-        return GlassCard {
+        return ContentCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label(L10n.tr("task.detail.recent_logs"), systemImage: "list.bullet.rectangle")
@@ -558,8 +519,7 @@ struct TaskDetailView: View {
                         .background(Capsule().fill(.quaternary))
                     Spacer()
                     Button(L10n.tr("task.detail.view_logs")) {
-                        selectedLogIdForSheet = nil
-                        showingTaskLogs = true
+                        logSheet = LogSheet(selectedLogID: nil)
                     }
                     .font(.caption)
                     .buttonStyle(.borderless)
@@ -575,7 +535,7 @@ struct TaskDetailView: View {
                                 .foregroundStyle(.quaternary)
                             Text(L10n.tr("task.detail.no_logs"))
                                 .font(.caption)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 16)
                         Spacer()
@@ -598,8 +558,7 @@ struct TaskDetailView: View {
         // stop button on hover for every running log, including stale sessions.
         HStack(spacing: 8) {
             Button {
-                selectedLogIdForSheet = log.id
-                showingTaskLogs = true
+                logSheet = LogSheet(selectedLogID: log.id)
             } label: {
                 HStack(spacing: 8) {
                     StatusBadge(status: log.status, compact: true)
@@ -612,7 +571,7 @@ struct TaskDetailView: View {
                     if log.status != .running, let ms = log.durationMs {
                         Text(ExecutionLog.formatDuration(ms))
                             .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 // Plain buttons only hit-test opaque pixels; without this the
@@ -641,7 +600,7 @@ struct TaskDetailView: View {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(RunningDuration.format(since: log.startedAt, now: context.date))
                             .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
                     .help(L10n.tr("status.running"))
@@ -685,7 +644,7 @@ struct TaskDetailView: View {
         let isTruncated = trimmed.count > Self.lastOutputPreviewLimit
         let preview = isTruncated ? String(trimmed.prefix(Self.lastOutputPreviewLimit)) : trimmed
 
-        return GlassCard {
+        return ContentCard {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Label(L10n.tr("task.detail.last_output"), systemImage: "text.alignleft")
@@ -720,14 +679,7 @@ struct TaskDetailView: View {
                                 .padding(8)
                         }
                         .frame(maxHeight: 220)
-                        .background(
-                            RoundedRectangle(cornerRadius: 8)
-                                .fill(.black.opacity(0.04))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(.separator, lineWidth: 0.5)
-                        )
+                        .textSurface()
 
                         if isTruncated {
                             Text(L10n.tr("task.detail.last_output.truncated"))
@@ -748,8 +700,7 @@ struct TaskDetailView: View {
                             .pointerCursor()
 
                             Button {
-                                selectedLogIdForSheet = latest.id
-                                showingTaskLogs = true
+                                logSheet = LogSheet(selectedLogID: latest.id)
                             } label: {
                                 Label(L10n.tr("task.detail.view_logs"), systemImage: "list.bullet.rectangle")
                             }
@@ -774,7 +725,7 @@ struct TaskDetailView: View {
                     .foregroundStyle(.quaternary)
                 Text(text)
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
             }
             .padding(.vertical, 16)
