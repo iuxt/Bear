@@ -24,7 +24,8 @@ enum TaskEditorCommit {
             return draft
         }
         try validate(existing, id: draft.id, in: context)
-        var undo: [() -> Void] = []
+        var undo: [@MainActor () -> Void] = []
+        @MainActor
         func apply<T: Equatable>(_ key: ReferenceWritableKeyPath<ScheduledTask, T>) {
             let old = existing[keyPath: key]
             guard old != draft[keyPath: key] else { return }
