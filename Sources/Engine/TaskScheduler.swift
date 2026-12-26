@@ -55,10 +55,12 @@ final class TaskScheduler: ObservableObject {
         // Include disabled tasks: their anchors must also follow zone changes.
         let descriptor = FetchDescriptor<ScheduledTask>()
         if let tasks = try? modelContext.fetch(descriptor) {
+            let now = Date()
             for task in tasks {
                 let rebased = task.rebaseScheduleIfNeeded()
+                task.alignTimeOnlySchedule(asOf: now)
                 if task.isEnabled && (rebased || task.nextRunAt == nil) {
-                    task.nextRunAt = computeNextRunDate(for: task)
+                    task.nextRunAt = computeNextRunDate(for: task, after: now)
                 }
             }
             do { try modelContext.save() } catch { NSLog("⚠️ TaskScheduler save failed: \(error)") }
@@ -319,11 +321,16 @@ final class TaskScheduler: ObservableObject {
 
     func computeNextRunDate(for task: ScheduledTask, after date: Date = Date()) -> Date? {
         task.rebaseScheduleIfNeeded()
+        task.alignTimeOnlySchedule(asOf: date)
+        // The editor exposes a calendar day. Ignore any hidden time in older
+        // records and use the actual day boundary even on 23- or 25-hour days.
+        let endExclusive = task.endRepeatType == .onDate
+            ? task.endRepeatDate.flatMap { task.scheduleCalendar.dateInterval(of: .day, for: $0)?.end }
+            : nil
+        if let endExclusive, date >= endExclusive { return nil }
         guard let base = computeBaseNextRunDate(for: task, after: date) else { return nil }
         let next = Self.jittered(base, jitterSeconds: task.jitterSeconds, taskID: task.id)
-        if task.endRepeatType == .onDate, let end = task.endRepeatDate, next > end {
-            return nil
-        }
+        if let endExclusive, next >= endExclusive { return nil }
         return next
     }
 
@@ -357,11 +364,6 @@ final class TaskScheduler: ObservableObject {
         if task.endRepeatType == .afterCount,
            let maxCount = task.endRepeatCount,
            task.executionCount >= maxCount {
-            return nil
-        }
-        if task.endRepeatType == .onDate,
-           let endDate = task.endRepeatDate,
-           date >= endDate {
             return nil
         }
 
@@ -512,22 +514,7 @@ final class TaskScheduler: ObservableObject {
             candidate = (nextWeekend(from: candidate, calendar: calendar).map(pinnedToTimeOfDay)) ?? candidate
         }
 
-        // Check end conditions
-        switch task.endRepeatType {
-        case .never:
-            return candidate
-        case .onDate:
-            if let endDate = task.endRepeatDate, candidate > endDate {
-                return nil
-            }
-            return candidate
-        case .afterCount:
-            if let maxCount = task.endRepeatCount,
-               task.executionCount >= maxCount {
-                return nil
-            }
-            return candidate
-        }
+        return candidate
     }
 
     private func nextWeekday(from date: Date, calendar: Calendar) -> Date? {
@@ -552,7 +539,7 @@ final class TaskScheduler: ObservableObject {
 
     /// Multi-time-of-day occurrence walker. For each candidate day, evaluates
     /// `[scheduledTime] + additionalTimes` and returns the earliest fire that
-    /// is strictly after `date` and not before `scheduledDate`. Steps forward
+    /// is strictly after `date` and respects any explicit start date. Steps forward
     /// by `intervalComponent` / `intervalValue` between days, applying weekday
     /// /weekend filtering for those RepeatTypes. Bounded iteration so a bogus
     /// end-date / pathological config can never spin the scheduler.
@@ -574,9 +561,11 @@ final class TaskScheduler: ObservableObject {
             }
         }
 
-        let firstMinute = calendar.dateInterval(of: .minute, for: scheduledDate)?.start ?? scheduledDate
         var occurrenceDay = calendar.startOfDay(for: scheduledDate)
-        let executionCount = task.executionCount
+        // Without an explicit start date, an earlier extra slot is valid today.
+        let firstMinute = task.hasDate
+            ? (calendar.dateInterval(of: .minute, for: scheduledDate)?.start ?? scheduledDate)
+            : occurrenceDay
 
         // Jump to the occurrence on/before the query's civil day, retaining
         // the original weekly/biweekly phase across DST and old anchors.
@@ -607,16 +596,7 @@ final class TaskScheduler: ObservableObject {
                     return calendar.date(from: c)
                 }
                 if let earliest = dayCandidates.filter({ $0 > date && $0 >= firstMinute }).min() {
-                    switch task.endRepeatType {
-                    case .never:
-                        return earliest
-                    case .onDate:
-                        if let endDate = task.endRepeatDate, earliest > endDate { return nil }
-                        return earliest
-                    case .afterCount:
-                        if let maxCount = task.endRepeatCount, executionCount >= maxCount { return nil }
-                        return earliest
-                    }
+                    return earliest
                 }
             }
 
@@ -624,11 +604,6 @@ final class TaskScheduler: ObservableObject {
                 return nil
             }
             occurrenceDay = nextDay
-            if task.endRepeatType == .onDate,
-               let endDate = task.endRepeatDate,
-               occurrenceDay > endDate {
-                return nil
-            }
         }
         return nil
     }

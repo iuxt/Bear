@@ -238,7 +238,10 @@ public struct CronExpression: Sendable {
                 }
             }
 
-            guard let nextDay = calendar.date(byAdding: .day, value: 1, to: day) else { return nil }
+            // A midnight DST gap can make this day start at 01:00. Advance to
+            // the next day's boundary so its first hour is still searched.
+            guard let nextDay = calendar.dateInterval(of: .day, for: day)?.end,
+                  nextDay > day else { return nil }
             day = nextDay
         }
 

@@ -360,6 +360,22 @@ public final class ScheduledTask {
         return calendar
     }
 
+    /// Time-only schedules need a stable day for weekly and longer repeats.
+    /// Older editors could persist a hidden future date, even with a cached next run.
+    public func alignTimeOnlySchedule(asOf date: Date, resetAnchor: Bool = false) {
+        guard !hasDate, hasTime, schedule != .cron, let anchor = scheduledDate else { return }
+        let calendar = scheduleCalendar
+        guard resetAnchor || calendar.compare(anchor, to: date, toGranularity: .day) == .orderedDescending
+        else { return }
+        var components = calendar.dateComponents([.year, .month, .day], from: date)
+        let clock = calendar.dateComponents([.hour, .minute], from: anchor)
+        components.hour = clock.hour
+        components.minute = clock.minute
+        guard let aligned = calendar.date(from: components) else { return }
+        scheduledDate = aligned
+        nextRunAt = nil
+    }
+
     /// Preserve the schedule's civil date/time when following a changed system
     /// zone. Explicit-zone anchors are already rebased by the task editor.
     @discardableResult
@@ -473,7 +489,7 @@ public final class ScheduledTask {
 
         if let date = scheduledDate {
             let formatter = DateFormatter()
-            formatter.dateStyle = .medium
+            formatter.dateStyle = hasDate ? .medium : .none
             formatter.timeStyle = .short
             if let tz = scheduleTimeZone {
                 // Custom-zone schedule (issue #41): show the configured
@@ -497,6 +513,7 @@ public final class ScheduledTask {
                 if let endDate = endRepeatDate {
                     let formatter = DateFormatter()
                     formatter.dateStyle = .medium
+                    formatter.timeZone = scheduleCalendar.timeZone
                     parts.append(L10n.tr("schedule.until", formatter.string(from: endDate)))
                 }
             case .afterCount:

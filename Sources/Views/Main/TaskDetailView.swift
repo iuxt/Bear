@@ -251,7 +251,9 @@ struct TaskDetailView: View {
                     // fire points (issue #34) into the same value — no separate
                     // "Extra times" row.
                     if let date = task.scheduledDate {
-                        detailRow(L10n.tr("schedule.date"), value: formatInTaskZone(date, task: task, date: .abbreviated, time: .omitted))
+                        if task.hasDate {
+                            detailRow(L10n.tr("schedule.date"), value: formatInTaskZone(date, task: task, date: .abbreviated, time: .omitted))
+                        }
                         detailRow(L10n.tr("schedule.time"), value: formattedTimesValue(task: task, mainDate: date))
                     }
 

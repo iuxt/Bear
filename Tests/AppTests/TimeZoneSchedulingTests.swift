@@ -18,6 +18,80 @@ struct TimeZoneSchedulingTests {
         cal.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: 0))!
     }
 
+    @Test("Cron searches midnight again after a day that started at 01:00")
+    func cronAfterMidnightGap() throws {
+        let santiago = calendar("America/Santiago")
+        let cron = try CronExpression(parsing: "30 0 * * *")
+        let beforeGap = date(santiago, 2024, 9, 7, 12, 0)
+        #expect(cron.nextFireDate(after: beforeGap, calendar: santiago) == date(santiago, 2024, 9, 9, 0, 30))
+    }
+
+    @Test("Time-only preview and save ignore the hidden date in the task's zone")
+    @MainActor
+    func timeOnlyEditor() {
+        let zone = calendar("Pacific/Kiritimati")
+        let now = date(zone, 2027, 1, 1, 1, 0)
+        let expected = date(zone, 2027, 1, 1, 9, 0)
+        let hidden = date(zone, 2027, 2, 10, 9, 0).addingTimeInterval(37)
+        var config = TaskScheduleConfiguration(hasDate: false, scheduledDate: hidden, timeZoneID: zone.timeZone.identifier)
+        let task = ScheduledTask()
+        config.apply(to: task, asOf: now)
+        #expect(task.scheduledDate == expected)
+        #expect(config.nextRun(after: now, taskID: task.id, executionCount: 0) == expected)
+        #expect(TaskScheduler.shared.computeNextRunDate(for: task, after: now) == expected)
+        #expect(TaskScheduler.shared.computeNextRunDate(for: task, after: expected) == date(zone, 2027, 1, 2, 9, 0))
+        config.additionalTimes = [DateComponents(hour: 7, minute: 30)]
+        #expect(config.nextRun(after: now, taskID: task.id, executionCount: 0) == date(zone, 2027, 1, 1, 7, 30))
+        config.hasDate = true
+        #expect(config.nextRun(after: now, taskID: task.id, executionCount: 0) == date(zone, 2027, 2, 10, 9, 0))
+    }
+
+    @Test("Repair a cached hidden future date once and preserve the weekly phase on edits")
+    @MainActor
+    func timeOnlyRepair() {
+        let zone = calendar("UTC")
+        let now = date(zone, 2027, 1, 1, 8, 0)
+        let anchor = date(zone, 2027, 1, 1, 9, 0)
+        let task = ScheduledTask(scheduledDate: date(zone, 2027, 2, 10, 9, 0), repeatType: .weekly)
+        task.timeZoneIdentifier = "UTC"
+        task.hasDate = false
+        task.nextRunAt = task.scheduledDate
+        task.alignTimeOnlySchedule(asOf: now)
+        #expect(task.scheduledDate == anchor)
+        #expect(task.nextRunAt == nil)
+
+        var edit = TaskScheduleConfiguration(hasDate: false, scheduledDate: anchor, originalTimeOnlyAnchor: anchor,
+                                             repeatType: .weekly, timeZoneID: "UTC")
+        let later = date(zone, 2027, 1, 3, 10, 0)
+        edit.apply(to: task, asOf: later)
+        #expect(task.scheduledDate == anchor)
+        #expect(TaskScheduler.shared.computeNextRunDate(for: task, after: later) == date(zone, 2027, 1, 8, 9, 0))
+        edit.scheduledDate = date(zone, 2027, 1, 1, 10, 30)
+        #expect(edit.nextRun(after: later, taskID: task.id, executionCount: 0) == date(zone, 2027, 1, 8, 10, 30))
+    }
+
+    @Test("The entire final day is included across short and long DST days", arguments: [(3, 8), (11, 1)])
+    @MainActor
+    func inclusiveEndDate(_ month: Int, _ day: Int) {
+        let zone = calendar("America/New_York")
+        let now = date(zone, 2026, month, day, 12, 0)
+        let last = date(zone, 2026, month, day, 23, 59)
+        var config = TaskScheduleConfiguration(
+            scheduledDate: date(zone, 2026, 1, 1, 23, 59), endRepeatType: .onDate,
+            endRepeatDate: date(zone, 2026, month, day, 9, 0), timeZoneID: zone.timeZone.identifier
+        )
+        let id = UUID()
+        #expect(config.nextRun(after: now, taskID: id, executionCount: 0) == last)
+        config.scheduledDate = date(zone, 2026, 1, 1, 8, 0)
+        config.additionalTimes = [DateComponents(hour: 23, minute: 59)]
+        #expect(config.nextRun(after: now, taskID: id, executionCount: 0) == last)
+        config.useCron = true
+        config.cronExpression = "59 23 * * *"
+        #expect(config.nextRun(after: now, taskID: id, executionCount: 0) == last)
+        config.cronExpression = "0 0 * * *"
+        #expect(config.nextRun(after: last, taskID: id, executionCount: 0) == nil)
+    }
+
     @Test("scheduleTimeZone roundtrips and defaults to nil (follow system)")
     @MainActor
     func timeZoneRoundtrip() {

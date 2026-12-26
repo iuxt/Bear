@@ -41,6 +41,7 @@ struct TaskEditorView: View {
     @State private var hasDate = true
     @State private var hasTime = true
     @State private var scheduledDate = Date()
+    @State private var originalTimeOnlyAnchor: Date?
     /// Extra fire times in addition to `scheduledDate`'s time. Each Date here
     /// is anchored to "today" — only the hour+minute matter; the day-of-week
     /// and date come from the schedule's recurrence at save / runtime.
@@ -854,6 +855,7 @@ struct TaskEditorView: View {
         let new = newID.flatMap(TimeZone.init(identifier:)) ?? .current
         guard old != new else { return }
         scheduledDate = rebase(scheduledDate, from: old, to: new)
+        originalTimeOnlyAnchor = originalTimeOnlyAnchor.map { rebase($0, from: old, to: new) }
         additionalTimes = additionalTimes.map { rebase($0, from: old, to: new) }
         endRepeatDate = rebase(endRepeatDate, from: old, to: new)
     }
@@ -874,6 +876,7 @@ struct TaskEditorView: View {
             hasDate: hasDate,
             hasTime: hasTime,
             scheduledDate: scheduledDate,
+            originalTimeOnlyAnchor: originalTimeOnlyAnchor,
             repeatType: repeatType,
             customIntervalValue: customIntervalValue,
             customIntervalUnit: customIntervalUnit,
@@ -963,6 +966,7 @@ struct TaskEditorView: View {
         serviceLogMaxSizeMB = 10
         serviceLogRotationCount = 5
         scheduledDate = Date()
+        originalTimeOnlyAnchor = nil
         additionalTimes = []
         hasDate = true
         hasTime = true
@@ -1053,6 +1057,7 @@ struct TaskEditorView: View {
 
         if let date = task.scheduledDate {
             scheduledDate = date
+            if !hasDate && hasTime { originalTimeOnlyAnchor = date }
         }
 
         // Project stored HH:mm components onto today so SwiftUI's DatePicker has
@@ -1135,7 +1140,8 @@ struct TaskEditorView: View {
         target.serviceLogMaxSizeMB = max(1, serviceLogMaxSizeMB)
         target.serviceLogRotationCount = max(0, serviceLogRotationCount)
         if isBackgroundService { target.timeoutSeconds = -1 }
-        scheduleConfiguration.apply(to: target)
+        let now = Date()
+        scheduleConfiguration.apply(to: target, asOf: now)
 
         switch scriptSource {
         case .file:
@@ -1148,7 +1154,7 @@ struct TaskEditorView: View {
         }
 
         if target.isEnabled {
-            target.nextRunAt = TaskScheduler.shared.computeNextRunDate(for: target)
+            target.nextRunAt = TaskScheduler.shared.computeNextRunDate(for: target, after: now)
         } else {
             target.nextRunAt = nil
         }

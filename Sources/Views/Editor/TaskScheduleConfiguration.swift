@@ -7,6 +7,7 @@ struct TaskScheduleConfiguration {
     var hasDate = true
     var hasTime = true
     var scheduledDate = Date()
+    var originalTimeOnlyAnchor: Date?
     var repeatType: RepeatType = .daily
     var customIntervalValue = 1
     var customIntervalUnit: CustomRepeatUnit = .day
@@ -28,7 +29,7 @@ struct TaskScheduleConfiguration {
                     customIntervalValue: seconds, customIntervalUnit: .second)
     }
 
-    func apply(to task: ScheduledTask) {
+    func apply(to task: ScheduledTask, asOf date: Date = Date()) {
         task.isManualOnly = isManualOnly
         task.hasDate = !useCron && hasDate
         task.hasTime = !useCron && hasTime
@@ -41,6 +42,11 @@ struct TaskScheduleConfiguration {
         task.intervalSeconds = nil
         task.timeZoneIdentifier = timeZoneID
         task.scheduleAnchorTimeZoneIdentifier = task.scheduleCalendar.timeZone.identifier
+        // Changing only the clock must not change the weekday of a weekly task.
+        let keepDay = originalTimeOnlyAnchor.map {
+            task.scheduleCalendar.isDate($0, inSameDayAs: scheduledDate)
+        } ?? false
+        task.alignTimeOnlySchedule(asOf: date, resetAnchor: !keepDay)
         task.jitterSeconds = max(0, jitterSeconds)
         task.endRepeatType = useCron || repeatType != .never ? endRepeatType : .never
         task.endRepeatDate = endRepeatType == .onDate ? endRepeatDate : nil
@@ -68,7 +74,7 @@ struct TaskScheduleConfiguration {
         let preview = ScheduledTask()
         preview.id = taskID
         preview.executionCount = executionCount
-        apply(to: preview)
+        apply(to: preview, asOf: date)
         return TaskScheduler.shared.computeNextRunDate(for: preview, after: date)
     }
 }

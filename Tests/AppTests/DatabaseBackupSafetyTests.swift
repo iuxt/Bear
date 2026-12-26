@@ -6,6 +6,32 @@ import BearCore
 
 @Suite("Database backup safety")
 struct DatabaseBackupSafetyTests {
+    @Test("Restore candidates must match their stored digest, while older backups remain readable")
+    @MainActor
+    func backupIntegrity() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("bear-integrity-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let task = ScheduledTask(name: "Report", scriptBody: "echo A", scheduledDate: Date())
+        let original = TaskExporter.makeBackupTask(task)
+        let hash = try #require(DatabaseBackup.computeContentHash(tasks: [original]))
+        let valid = root.appendingPathComponent("valid.bearbackup")
+        let legacy = root.appendingPathComponent("legacy.bearbackup")
+        let damaged = root.appendingPathComponent("damaged.bearbackup")
+        try writeBackup([original], to: valid, headerHash: hash)
+        try writeBackup([original], to: legacy)
+        task.scriptBody = "echo B"
+        let changed = TaskExporter.makeBackupTask(task)
+        try writeBackup([changed], to: damaged, headerHash: hash)
+
+        let entries = DatabaseBackup.entries(in: root, legacyStoreName: "default.store")
+        #expect(Set(entries.map(\.name)) == ["valid", "legacy"])
+        #expect(DatabaseBackup.backup(at: valid, matchesContentHash: hash))
+        let changedHash = try #require(DatabaseBackup.computeContentHash(tasks: [changed]))
+        #expect(!DatabaseBackup.backup(at: damaged, matchesContentHash: changedHash))
+        #expect(FileManager.default.fileExists(atPath: damaged.path))
+    }
+
     @Test("Dedup follows surviving backup contents after the newest file is deleted")
     @MainActor
     func deletedLatestBackupDoesNotHideChanges() throws {

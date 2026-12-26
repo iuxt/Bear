@@ -515,9 +515,9 @@ final class DatabaseBackup: ObservableObject {
     /// Verify the actual file, not a cached preference or unverified header.
     /// Deleting, replacing, corrupting or moving a snapshot must cause a write.
     static func backup(at url: URL, matchesContentHash hash: String) -> Bool {
-        guard let payload = try? readPayload(at: url),
-              let actualHash = computeContentHash(tasks: payload.tasks) else { return false }
-        return actualHash == hash
+        guard let payload = try? readPayload(at: url) else { return false }
+        // readPayload validates stored hashes. Older backups omit the field.
+        return (payload.contentHash ?? computeContentHash(tasks: payload.tasks)) == hash
     }
 
     private static func readPayload(at url: URL) throws -> BackupPayload {
@@ -529,6 +529,9 @@ final class DatabaseBackup: ObservableObject {
         guard Set(owners).count == owners.count,
               payload.format == BackupPayload.currentFormat,
               payload.taskCount == payload.tasks.count else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if let expected = payload.contentHash, computeContentHash(tasks: payload.tasks) != expected {
             throw CocoaError(.fileReadCorruptFile)
         }
         return payload
