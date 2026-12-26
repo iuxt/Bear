@@ -49,8 +49,6 @@ Choose **Export All Records** in **Settings → Import & Export** or the **File*
 
 Choose **Import & Restore** and review the task and run counts. Confirming stops running scripts and replaces all records. Runs in progress at export appear as cancelled. Only import trusted files because enabled tasks can run automatically.
 
-Use **File → Import Tasks** with a task JSON file to add tasks while keeping existing records.
-
 ### Background programs
 
 After creating a background process, configure its restart policy, log path, maximum file size, and retained files under the editor’s Settings tab.

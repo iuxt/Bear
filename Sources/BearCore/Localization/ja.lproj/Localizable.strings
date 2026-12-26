@@ -382,8 +382,6 @@
 "command.about" = "Bearについて";
 "command.check_updates" = "アップデートを確認...";
 "command.new_task" = "新規タスク";
-"command.import" = "タスクをインポート...";
-"command.export" = "タスクをエクスポート...";
 "command.task_menu" = "タスク";
 "command.run_selected" = "選択したタスクを実行";
 "command.stop_task" = "タスクを停止";
@@ -450,7 +448,6 @@
 "error.export_failed.title" = "エクスポートに失敗しました";
 "error.export_failed.message" = "エクスポートファイルを書き込めませんでした:\n%@";
 "error.import_failed.title" = "インポートに失敗しました";
-"error.import_read_failed" = "選択したファイルを読み込めませんでした:\n%@";
 "error.import_decode_failed" = "ファイルが有効な Bear エクスポートではないようです:\n%@";
 "error.import_save_failed" = "インポートしたタスクを保存できませんでした:\n%@";
 "error.delete_failed.title" = "削除できませんでした";

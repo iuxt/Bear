@@ -382,8 +382,6 @@
 "command.about" = "Tentang Bear";
 "command.check_updates" = "Periksa Pembaruan...";
 "command.new_task" = "Tugas Baru";
-"command.import" = "Impor Tugas...";
-"command.export" = "Ekspor Tugas...";
 "command.task_menu" = "Tugas";
 "command.run_selected" = "Jalankan Tugas Terpilih";
 "command.stop_task" = "Hentikan Tugas";
@@ -450,7 +448,6 @@
 "error.export_failed.title" = "Ekspor Gagal";
 "error.export_failed.message" = "Tidak dapat menulis file ekspor:\n%@";
 "error.import_failed.title" = "Impor Gagal";
-"error.import_read_failed" = "Tidak dapat membaca file yang dipilih:\n%@";
 "error.import_decode_failed" = "File tidak terlihat seperti ekspor Bear yang valid:\n%@";
 "error.import_save_failed" = "Tugas yang diimpor tidak dapat disimpan:\n%@";
 "error.delete_failed.title" = "Tidak Dapat Menghapus";

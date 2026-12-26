@@ -382,8 +382,6 @@
 "command.about" = "关于 Bear";
 "command.check_updates" = "检查更新...";
 "command.new_task" = "新建任务";
-"command.import" = "导入任务...";
-"command.export" = "导出任务...";
 "command.task_menu" = "任务";
 "command.run_selected" = "运行选中任务";
 "command.stop_task" = "停止任务";
@@ -450,7 +448,6 @@
 "error.export_failed.title" = "导出失败";
 "error.export_failed.message" = "无法写入导出文件：\n%@";
 "error.import_failed.title" = "导入失败";
-"error.import_read_failed" = "无法读取所选文件：\n%@";
 "error.import_decode_failed" = "文件不是有效的 Bear 导出文件：\n%@";
 "error.import_save_failed" = "导入的任务无法保存：\n%@";
 "error.delete_failed.title" = "删除失败";

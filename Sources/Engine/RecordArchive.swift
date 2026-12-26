@@ -32,7 +32,7 @@ struct RecordArchive: Sendable {
 
     private struct TaskRecord: Codable {
         let id: UUID
-        let configuration: TaskExporter.ExportedTask
+        let configuration: TaskConfiguration
         let updatedAt: Date
         let lastRunAt: Date?
         let lastManualRunAt: Date?
@@ -40,7 +40,7 @@ struct RecordArchive: Sendable {
 
         init(_ task: ScheduledTask) {
             id = task.id
-            configuration = TaskExporter.makeExported(task)
+            configuration = TaskConfiguration(task)
             updatedAt = task.updatedAt
             lastRunAt = task.lastRunAt
             lastManualRunAt = task.lastManualRunAt
@@ -48,7 +48,7 @@ struct RecordArchive: Sendable {
         }
 
         func makeTask() -> ScheduledTask {
-            let task = TaskExporter.makeTask(from: configuration)
+            let task = configuration.makeTask()
             // The UUID links history and identifies the owner of custom service logs.
             task.id = id
             task.updatedAt = updatedAt

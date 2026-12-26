@@ -382,8 +382,6 @@
 "command.about" = "Informazioni su Bear";
 "command.check_updates" = "Controlla aggiornamenti...";
 "command.new_task" = "Nuova attività";
-"command.import" = "Importa attività...";
-"command.export" = "Esporta attività...";
 "command.task_menu" = "Attività";
 "command.run_selected" = "Esegui attività selezionata";
 "command.stop_task" = "Interrompi attività";
@@ -450,7 +448,6 @@
 "error.export_failed.title" = "Esportazione non riuscita";
 "error.export_failed.message" = "Impossibile scrivere il file di esportazione:\n%@";
 "error.import_failed.title" = "Importazione non riuscita";
-"error.import_read_failed" = "Impossibile leggere il file selezionato:\n%@";
 "error.import_decode_failed" = "Il file non sembra essere una valida esportazione di Bear:\n%@";
 "error.import_save_failed" = "Impossibile salvare le attività importate:\n%@";
 "error.delete_failed.title" = "Impossibile eliminare";

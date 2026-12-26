@@ -17,6 +17,37 @@ struct RecordArchiveTests {
         return root
     }
 
+    @Test("Archived tasks preserve schedule and notification settings")
+    func taskSettings() throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let context = ModelContext(try memoryStore())
+        let task = ScheduledTask(name: "Configured", scriptBody: "echo ok", timeoutSeconds: 120,
+                                 notifyOnSuccess: false, notifyOnFailure: true)
+        task.notifyOnAction = true
+        task.hasDate = false
+        task.hasTime = false
+        task.notifyOnlyWhenOutput = true
+        task.strongReminder = true
+        task.notificationTemplateEnabled = true
+        task.notificationTemplate = "Result: {{output}}"
+        context.insert(task)
+        try context.save()
+
+        let url = root.appendingPathComponent("settings.bearrecords")
+        try RecordArchive.write(from: context, to: url)
+        try RecordArchive(reading: url).replaceRecords(in: context, logRoot: root)
+        let restored = try #require(context.fetch(FetchDescriptor<ScheduledTask>()).first)
+        #expect(restored.name == "Configured")
+        #expect(restored.scriptBody == "echo ok")
+        #expect(restored.timeoutSeconds == 120)
+        #expect(!restored.hasDate && !restored.hasTime)
+        #expect(!restored.notifyOnSuccess && restored.notifyOnFailure)
+        #expect(restored.notifyOnAction && restored.notifyOnlyWhenOutput)
+        #expect(restored.strongReminder && restored.notificationTemplateEnabled)
+        #expect(restored.notificationTemplate == "Result: {{output}}")
+    }
+
     @Test("Round trip preserves task identity, history and output beyond the display limit")
     func roundTrip() throws {
         let root = try directory()

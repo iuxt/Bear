@@ -179,19 +179,6 @@ struct BearApp: App {
 
             Divider()
 
-            Button(L10n.tr("command.import")) {
-                let count = TaskExporter.importTasks(into: sharedModelContainer.mainContext)
-                if count > 0 {
-                    scheduler.rebuildSchedule()
-                }
-            }
-
-            Button(L10n.tr("command.export")) {
-                TaskExporter.exportTasks(from: sharedModelContainer.mainContext)
-            }
-
-            Divider()
-
             Button(L10n.tr("command.import_crontab")) {
                 showingCrontabImport = true
             }

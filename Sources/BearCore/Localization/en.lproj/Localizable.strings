@@ -382,8 +382,6 @@
 "command.about" = "About Bear";
 "command.check_updates" = "Check for Updates...";
 "command.new_task" = "New Task";
-"command.import" = "Import Tasks...";
-"command.export" = "Export Tasks...";
 "command.task_menu" = "Task";
 "command.run_selected" = "Run Selected Task";
 "command.stop_task" = "Stop Task";
@@ -450,7 +448,6 @@
 "error.export_failed.title" = "Export Failed";
 "error.export_failed.message" = "Couldn't write the export file:\n%@";
 "error.import_failed.title" = "Import Failed";
-"error.import_read_failed" = "Couldn't read the selected file:\n%@";
 "error.import_decode_failed" = "The file doesn't appear to be a valid Bear export:\n%@";
 "error.import_save_failed" = "Imported tasks couldn't be saved:\n%@";
 "error.delete_failed.title" = "Couldn't Delete";

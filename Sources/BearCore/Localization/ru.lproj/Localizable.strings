@@ -382,8 +382,6 @@
 "command.about" = "О Bear";
 "command.check_updates" = "Проверить обновления...";
 "command.new_task" = "Новая задача";
-"command.import" = "Импортировать задачи...";
-"command.export" = "Экспортировать задачи...";
 "command.task_menu" = "Задача";
 "command.run_selected" = "Запустить выбранную задачу";
 "command.stop_task" = "Остановить задачу";
@@ -450,7 +448,6 @@
 "error.export_failed.title" = "Ошибка экспорта";
 "error.export_failed.message" = "Не удалось записать файл экспорта:\n%@";
 "error.import_failed.title" = "Ошибка импорта";
-"error.import_read_failed" = "Не удалось прочитать выбранный файл:\n%@";
 "error.import_decode_failed" = "Файл не похож на корректный экспорт Bear:\n%@";
 "error.import_save_failed" = "Импортированные задачи не удалось сохранить:\n%@";
 "error.delete_failed.title" = "Не удалось удалить";

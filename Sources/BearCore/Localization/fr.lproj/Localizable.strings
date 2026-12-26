@@ -347,8 +347,6 @@
 "command.about" = "À propos de Bear";
 "command.check_updates" = "Rechercher des mises à jour...";
 "command.new_task" = "Nouvelle tâche";
-"command.import" = "Importer des tâches...";
-"command.export" = "Exporter des tâches...";
 "command.task_menu" = "Tâche";
 "command.run_selected" = "Exécuter la tâche sélectionnée";
 "command.stop_task" = "Arrêter la tâche";
@@ -406,7 +404,6 @@
 "error.export_failed.title" = "Échec de l'exportation";
 "error.export_failed.message" = "Impossible d'écrire le fichier d'export :\n%@";
 "error.import_failed.title" = "Échec de l'importation";
-"error.import_read_failed" = "Impossible de lire le fichier sélectionné :\n%@";
 "error.import_decode_failed" = "Le fichier ne semble pas être un export Bear valide :\n%@";
 "error.import_save_failed" = "Les tâches importées n'ont pas pu être enregistrées :\n%@";
 "error.delete_failed.title" = "Échec de la suppression";

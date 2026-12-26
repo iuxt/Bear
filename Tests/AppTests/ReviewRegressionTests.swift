@@ -63,9 +63,9 @@ struct ReviewRegressionTests {
         task.scheduleAnchorTimeZoneIdentifier = "GMT"
         task.nextRunAt = utc("2026-10-03T09:00:00Z")
         task.additionalTimes = [DateComponents(hour: 18, minute: 30)]
-        let exported = TaskExporter.makeExported(task)
+        let exported = RecordArchive.TaskConfiguration(task)
         let data = try JSONEncoder().encode(exported)
-        let restored = TaskExporter.makeTask(from: try JSONDecoder().decode(TaskExporter.ExportedTask.self, from: data))
+        let restored = try JSONDecoder().decode(RecordArchive.TaskConfiguration.self, from: data).makeTask()
         let tokyo = TimeZone(identifier: "Asia/Tokyo")!
         #expect(restored.rebaseScheduleIfNeeded(to: tokyo))
         #expect(restored.scheduledDate == utc("2026-01-01T00:00:00Z"))
