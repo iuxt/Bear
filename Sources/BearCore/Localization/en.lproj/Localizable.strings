@@ -383,6 +383,7 @@
 "settings.updates" = "Updates";
 "settings.updates.section" = "Automatic Updates";
 "settings.updates.auto_check" = "Check for Updates Automatically";
+"settings.updates.auto_install" = "Automatically Download and Install Updates on Quit";
 "settings.updates.frequency" = "Check Frequency";
 "settings.updates.frequency.12h" = "Every 12 Hours";
 "settings.updates.frequency.24h" = "Every 24 Hours";

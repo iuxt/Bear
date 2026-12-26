@@ -383,6 +383,7 @@
 "settings.updates" = "Обновления";
 "settings.updates.section" = "Автоматические обновления";
 "settings.updates.auto_check" = "Автоматически проверять обновления";
+"settings.updates.auto_install" = "Автоматически загружать обновления и устанавливать при выходе";
 "settings.updates.frequency" = "Частота проверки";
 "settings.updates.frequency.12h" = "Каждые 12 часов";
 "settings.updates.frequency.24h" = "Каждые 24 часа";

@@ -383,6 +383,7 @@
 "settings.updates" = "アップデート";
 "settings.updates.section" = "自動アップデート";
 "settings.updates.auto_check" = "自動的にアップデートを確認";
+"settings.updates.auto_install" = "アップデートを自動でダウンロードし、終了時にインストール";
 "settings.updates.frequency" = "確認頻度";
 "settings.updates.frequency.12h" = "12時間ごと";
 "settings.updates.frequency.24h" = "24時間ごと";

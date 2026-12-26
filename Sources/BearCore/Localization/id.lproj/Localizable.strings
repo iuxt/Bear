@@ -383,6 +383,7 @@
 "settings.updates" = "Pembaruan";
 "settings.updates.section" = "Pembaruan Otomatis";
 "settings.updates.auto_check" = "Periksa Pembaruan Otomatis";
+"settings.updates.auto_install" = "Unduh pembaruan otomatis dan instal saat keluar";
 "settings.updates.frequency" = "Frekuensi Pemeriksaan";
 "settings.updates.frequency.12h" = "Setiap 12 Jam";
 "settings.updates.frequency.24h" = "Setiap 24 Jam";

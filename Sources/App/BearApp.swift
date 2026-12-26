@@ -5,6 +5,7 @@ import BearCore
 @main
 struct BearApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @StateObject private var updates = AppUpdater.shared
     @StateObject private var scheduler = TaskScheduler.shared
     @StateObject private var executor = ScriptExecutor.shared
     @StateObject private var taskSelection = TaskSelectionState.shared
@@ -163,6 +164,10 @@ struct BearApp: App {
                     .applicationName: L10n.tr("app.name"),
                     .applicationVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? AppVersion.current,
                 ])
+            }
+            if updates.isAvailable {
+                Button(L10n.tr("command.check_updates"), action: updates.checkForUpdates)
+                    .disabled(!updates.canCheckForUpdates)
             }
         }
 

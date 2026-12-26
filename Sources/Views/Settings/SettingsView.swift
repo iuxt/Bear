@@ -4,6 +4,7 @@ import BearCore
 
 struct SettingsView: View {
     // General
+    @ObservedObject private var updates = AppUpdater.shared
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @AppStorage("defaultShell") private var defaultShell = "/bin/zsh"
     @AppStorage("defaultTimeout") private var defaultTimeout = 300
@@ -582,6 +583,23 @@ struct SettingsView: View {
 
     private var aboutTab: some View {
         Form {
+            if updates.isAvailable {
+                Section(L10n.tr("settings.updates.section")) {
+                    Toggle(L10n.tr("settings.updates.auto_check"), isOn: $updates.automaticallyChecks)
+                    Picker(L10n.tr("settings.updates.frequency"), selection: $updates.checkInterval) {
+                        Text(L10n.tr("settings.updates.frequency.12h")).tag(TimeInterval(43200))
+                        Text(L10n.tr("settings.updates.frequency.24h")).tag(TimeInterval(86400))
+                        Text(L10n.tr("settings.updates.frequency.3d")).tag(TimeInterval(259200))
+                        Text(L10n.tr("settings.updates.frequency.1w")).tag(TimeInterval(604800))
+                    }
+                    .disabled(!updates.automaticallyChecks)
+                    Toggle(L10n.tr("settings.updates.auto_install"), isOn: $updates.automaticallyDownloads)
+                        .disabled(!updates.automaticallyChecks)
+                    Button(L10n.tr("settings.updates.check_now"), action: updates.checkForUpdates)
+                        .disabled(!updates.canCheckForUpdates)
+                }
+            }
+
             Section(L10n.tr("settings.about.section")) {
                 LabeledContent(
                     L10n.tr("settings.about.version"),

@@ -383,6 +383,7 @@
 "settings.updates" = "更新";
 "settings.updates.section" = "自動更新";
 "settings.updates.auto_check" = "自動檢查更新";
+"settings.updates.auto_install" = "自動下載更新並在結束時安裝";
 "settings.updates.frequency" = "檢查頻率";
 "settings.updates.frequency.12h" = "每 12 小時";
 "settings.updates.frequency.24h" = "每 24 小時";

@@ -114,6 +114,15 @@ jobs:
           fi
           ./scripts/build.py "${args[@]}"
 
+      - name: Sign and verify Sparkle updates
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SPARKLE_PRIVATE_KEY:?Set the SPARKLE_PRIVATE_KEY repository secret}"
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | env -u SPARKLE_PRIVATE_KEY ./scripts/build.py --sparkle-appcasts
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -122,7 +131,8 @@ jobs:
           set -euo pipefail
           version="$(./scripts/version.py get)"
           tag_ref="refs/tags/$version"
-          assets=(".release/Bear-$version-arm64.dmg" ".release/Bear-$version-x86_64.dmg")
+          assets=(".release/Bear-$version-arm64.dmg" ".release/Bear-$version-x86_64.dmg"
+                  ".release/appcast-arm64.xml" ".release/appcast-x86_64.xml")
           if git show-ref --verify --quiet "$tag_ref"; then
             if [[ "$(git rev-list -n 1 "$tag_ref")" != "$(git rev-parse HEAD)" ]]; then
               echo "::error::Tag $version points to another commit. Bump VERSION before publishing."

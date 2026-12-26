@@ -8,6 +8,9 @@ let package = Package(
     platforms: [
         .macOS(.v14)
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
+    ],
     targets: [
         .target(
             name: "BearCore",
@@ -19,7 +22,8 @@ let package = Package(
         .executableTarget(
             name: "BearApp",
             dependencies: [
-                "BearCore"
+                "BearCore",
+                .product(name: "Sparkle", package: "Sparkle")
             ],
             path: "Sources",
             // scripts/build.py packages the app icon before signing.

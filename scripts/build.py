@@ -3,7 +3,7 @@
 # The first line of code also lets callers run this file with bash.
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timezone
 from html.parser import HTMLParser
 import os
 from pathlib import Path
@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 from urllib.parse import unquote, urljoin, urlsplit
+import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +25,9 @@ SITE_BASE = "https://iuxt.github.io/Bear/"
 SITE_OUTPUT = ROOT / "website/public"
 INSTALL_ROOT = Path("/Applications")
 BUNDLE_ID = "iuxt.bear"
+RELEASES_URL = "https://github.com/iuxt/Bear/releases"
+ARCHITECTURES = ("arm64", "x86_64")
+SPARKLE_PUBLIC_KEY = "lCmswn3H2zQkr/kzH3ihiN0R6l9xYURgdZ3DB55BJIw="
 MACOS_DEPLOYMENT_TARGET = "14.0"
 MIN_MACOS_SDK = 26
 
@@ -81,13 +85,16 @@ def package_icon(resources, minimum_version):
         return plistlib.loads(partial.read_bytes())
 
 
-def package_app(bundle, binary_dir, version, build_number):
+def package_app(bundle, binary_dir, version, build_number, sparkle, arch):
     contents = bundle / "Contents"
     executable = contents / "MacOS/Bear"
     executable.parent.mkdir(parents=True)
     resources = contents / "Resources"
     resources.mkdir()
     shutil.copy2(binary_dir / "BearApp", executable)
+    shutil.copytree(binary_dir / "Sparkle.framework", contents / "Frameworks/Sparkle.framework",
+                    symlinks=True)
+    shutil.copy2(sparkle / "LICENSE", resources / "Sparkle-LICENSE.txt")
     for resource_bundle in binary_dir.glob("*.bundle"):
         shutil.copytree(resource_bundle, resources / resource_bundle.name, symlinks=True)
     info = {
@@ -107,6 +114,15 @@ def package_app(bundle, binary_dir, version, build_number):
         "NSSupportsSuddenTermination": False,
         "LSUIElement": False,
         "CFBundleLocalizations": ["en", "zh-Hans"],
+        "SUFeedURL": f"{RELEASES_URL}/latest/download/appcast-{arch}.xml",
+        "SUPublicEDKey": SPARKLE_PUBLIC_KEY,
+        "SURequireSignedFeed": True,
+        "SURequireFeedBundleIdentifier": True,
+        "SUVerifyUpdateBeforeExtraction": True,
+        "SUAllowsPackageUpdates": False,
+        "SUEnableAutomaticChecks": True,
+        "SUScheduledCheckInterval": 86400,
+        "SUAutomaticallyUpdate": True,
     }
     info.update(package_icon(resources, info["LSMinimumSystemVersion"]))
     with (contents / "Info.plist").open("wb") as plist:
@@ -134,17 +150,30 @@ def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, iden
                "--build-path", build_dir]
     # Swift Build can record the deployment target as the SDK, which makes
     # macOS use the legacy menu bar window appearance even on a new OS.
-    for flag in ("-platform_version", "macos", MACOS_DEPLOYMENT_TARGET, sdk):
+    for flag in ("-platform_version", "macos", MACOS_DEPLOYMENT_TARGET, sdk,
+                 "-rpath", "@executable_path/../Frameworks"):
         command.extend(("-Xlinker", flag))
     if arch:
         command.extend(("--arch", arch))
     run(*command, env=env)
     binary_dir = Path(output(*command, "--show-bin-path", env=env))
-    verify_macos_versions(binary_dir / "BearApp", sdk)
-    package_app(bundle, binary_dir, version, build_number)
+    binary = binary_dir / "BearApp"
+    verify_macos_versions(binary, sdk)
+    actual_arch = output("lipo", "-archs", binary)
+    if actual_arch not in ARCHITECTURES or (arch and actual_arch != arch):
+        raise ValueError(f"Unexpected BearApp architecture: {actual_arch}")
+    package_app(bundle, binary_dir, version, build_number,
+                build_dir / "artifacts/sparkle/Sparkle", actual_arch)
 
+    # Sign nested code inside out, preserving the downloader's sandbox entitlements.
     signing_options = ("--options", "runtime", "--timestamp") if identity else ()
-    run("codesign", "--force", "--deep", *signing_options, "--sign", identity or "-", bundle)
+    sign = ("codesign", "--force", *signing_options, "--sign", identity or "-")
+    framework = bundle / "Contents/Frameworks/Sparkle.framework"
+    helpers = framework / "Versions/Current"
+    run(*sign, helpers / "XPCServices/Installer.xpc")
+    run(*sign, "--preserve-metadata=entitlements", helpers / "XPCServices/Downloader.xpc")
+    for target in (helpers / "Autoupdate", helpers / "Updater.app", framework, bundle):
+        run(*sign, target)
     run("codesign", "--verify", "--deep", "--strict", bundle)
 
 
@@ -210,6 +239,11 @@ def install_app(bundle):
     return destination
 
 
+def macos_build_number():
+    # Sparkle compares CFBundleVersion across local installs and CI releases.
+    return datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+
+
 def macos_install(version):
     if sys.platform != "darwin":
         raise ValueError("Installing Bear requires macOS and Xcode")
@@ -219,7 +253,7 @@ def macos_install(version):
         scratch.mkdir()
         env = {**os.environ, "TMPDIR": str(scratch)}
         bundle = work / "Bear.app"
-        build_macos_app(bundle, work / "build", version, datetime.now().strftime("%Y%m%d%H%M%S"), env=env)
+        build_macos_app(bundle, work / "build", version, macos_build_number(), env=env)
         destination = install_app(bundle)
     run("open", destination)
     print(f"Installed and opened {destination}")
@@ -259,13 +293,13 @@ def macos_release(version, ad_hoc):
     if sys.platform != "darwin":
         raise ValueError("macOS release builds require macOS and Xcode")
     identity, auth = (None, []) if ad_hoc else signing_credentials()
-    build_number = datetime.now().strftime("%Y%m%d%H%M")
+    build_number = macos_build_number()
     release_dir = ROOT / ".release"
     release_dir.mkdir(exist_ok=True)
 
     with tempfile.TemporaryDirectory(prefix="package-", dir=release_dir) as temporary:
         staging = Path(temporary)
-        for arch in ("arm64", "x86_64"):
+        for arch in ARCHITECTURES:
             bundle = staging / arch / "Bear.app"
             build_macos_app(bundle, release_dir / arch / "build", version, build_number, arch=arch, identity=identity)
             if identity:
@@ -283,6 +317,43 @@ def macos_release(version, ad_hoc):
 
         for dmg in sorted(staging.glob("*.dmg")):
             print(dmg.replace(release_dir / dmg.name))
+
+
+def sparkle_appcasts(version):
+    # Keep the key out of compiler subprocesses, command lines and temporary files.
+    if sys.stdin.isatty() or not (key := sys.stdin.buffer.read().strip()):
+        raise ValueError("Provide the Sparkle private key on standard input")
+    release_dir = ROOT / ".release"
+    tools = release_dir / "arm64/build/artifacts/sparkle/Sparkle/bin"
+    prefix = f"{RELEASES_URL}/download/{version}/"
+    namespace = "{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+    with tempfile.TemporaryDirectory(prefix="sparkle-", dir=release_dir) as temporary:
+        staging = Path(temporary)
+        # generate_appcast rejects duplicate CFBundleVersions even across feeds.
+        for arch in ARCHITECTURES:
+            folder = staging / arch
+            folder.mkdir()
+            dmg = folder / f"Bear-{version}-{arch}.dmg"
+            os.link(release_dir / dmg.name, dmg)
+            subprocess.run([tools / "generate_appcast", "--ed-key-file", "-",
+                            "--download-url-prefix", prefix, folder], input=key, check=True)
+
+            # A mismatched key can produce a feed without an enclosure signature.
+            feed = folder / f"appcast-{arch}.xml"
+            channel = ET.parse(feed).find("channel")
+            enclosure = channel.find("item/enclosure") if channel is not None else None
+            if (enclosure is None or not enclosure.get(namespace + "edSignature")
+                    or enclosure.get("url") != prefix + dmg.name
+                    or enclosure.get("length") != str(dmg.stat().st_size)
+                    or channel.findtext(namespace + "bundleIdentifier") != BUNDLE_ID
+                    or channel.findtext("item/" + namespace + "shortVersionString") != version):
+                raise ValueError(f"Invalid Sparkle feed or signing key for {dmg.name}")
+            verify = [tools / "sign_update", "--verify", "--ed-key-file", "-"]
+            subprocess.run([*verify, feed], input=key, check=True)
+            subprocess.run([*verify, dmg, enclosure.get(namespace + "edSignature")], input=key, check=True)
+        for arch in ARCHITECTURES:
+            feed = staging / arch / f"appcast-{arch}.xml"
+            print(feed.replace(release_dir / feed.name))
 
 
 class Page(HTMLParser):
@@ -337,6 +408,8 @@ def main():
     parser = argparse.ArgumentParser(description="Build the Bear website image or macOS release artifacts.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--macos-release", action="store_true", help="build DMGs for both macOS architectures")
+    modes.add_argument("--sparkle-appcasts", action="store_true",
+                       help="sign the release DMGs and feeds with a Sparkle key from stdin")
     modes.add_argument("--install-macos", action="store_true", help="build, install, and open Bear on this Mac")
     modes.add_argument("--check-website", action="store_true", help="validate the generated Hugo website")
     parser.add_argument("--push", action="store_true", help="push the website image to the registry")
@@ -348,7 +421,7 @@ def main():
     args = parser.parse_args()
     if args.ad_hoc and not args.macos_release:
         parser.error("--ad-hoc requires --macos-release")
-    if (args.macos_release or args.install_macos or args.check_website) and (
+    if (args.macos_release or args.sparkle_appcasts or args.install_macos or args.check_website) and (
         args.push or args.platform is not None or args.image_prefix != DEFAULT_IMAGE
     ):
         parser.error("--push, --platform and --image-prefix apply to Docker builds")
@@ -359,6 +432,8 @@ def main():
             check_website()
         elif args.macos_release:
             macos_release(version, args.ad_hoc)
+        elif args.sparkle_appcasts:
+            sparkle_appcasts(version)
         elif args.install_macos:
             macos_install(version)
         else:

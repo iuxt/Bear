@@ -161,6 +161,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if AppDelegate.shouldReallyQuit {
             return .terminateNow
         }
+        // Sparkle already asked to restart. Still protect running scripts and
+        // allow the normal applicationWillTerminate cleanup to run.
+        if AppUpdater.shared.consumeRelaunchRequest() {
+            return Self.confirmTerminationOfRunningScripts() ? .terminateNow : .terminateCancel
+        }
         // User quit (Cmd+Q, app-menu Quit, menu-bar Quit): confirm, with
         // "hide in menu bar" as the non-destructive escape hatch.
         switch presentQuitConfirmation() {

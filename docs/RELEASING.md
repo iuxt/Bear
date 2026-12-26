@@ -24,6 +24,33 @@ SDK version (26 or later) to the linker and verify them before signing.
 With some Swift toolchains, a plain `swift build` records 14.0 for both
 values, causing macOS to display the older menu bar window style.
 
+## Sparkle updates
+
+Both architectures require the same `SPARKLE_PRIVATE_KEY` Actions secret.
+Store the contents of the exported Sparkle key file directly, without another
+round of Base64 encoding. Keep the file outside the repository. The matching
+public key is embedded by `scripts/build.py`. Keep the key pair stable across
+releases so earlier installations can verify new updates.
+
+The release job signs the final DMGs and their feeds after any notarization.
+It verifies the signatures and download URLs before publishing the four assets.
+Each app reads `appcast-arm64.xml` or `appcast-x86_64.xml` from the latest
+GitHub Release. Each feed points to its own versioned DMG. Publish all four
+assets together and regenerate the feeds if the DMGs change.
+
+To test the same flow locally, run the following from the repository root.
+
+```bash
+./scripts/build.py --macos-release --ad-hoc
+./scripts/build.py --sparkle-appcasts < "/path/to/exported-sparkle.key"
+```
+
+The output is in `.release/`. Local installs with `./build.sh` only need the
+public key. The first release with Sparkle requires a manual install for users
+of 1.0.0. Subsequent releases use the UTC build number for update comparisons.
+
+## Apple signing and notarization
+
 The release workflow supports two modes:
 
 - With Apple credentials, releases use a **Developer ID Application**
@@ -51,5 +78,5 @@ release workflow expects these repository secrets:
 - `APPLE_TEAM_ID`
 - `APPLE_APP_PASSWORD`
 
-If the secrets are incomplete, GitHub Actions selects ad-hoc mode automatically.
+If the Apple secrets are incomplete, GitHub Actions selects ad-hoc mode automatically.
 For a local ad-hoc build, use `./scripts/build.py --macos-release --ad-hoc`. The local build writes DMGs to `.release/`; publishing is handled by the release workflow.

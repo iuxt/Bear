@@ -94,6 +94,10 @@ certificate may require **Right-click Bear.app → Open → Open**, or:
 xattr -cr /Applications/Bear.app
 ```
 
+### Automatic updates
+
+If you use 1.0.0, install a release with Sparkle manually once. Bear then checks daily, downloads updates for the installed architecture, and installs them when you quit. Use **Settings → About** to change the interval or turn off automatic downloads. Choose **Bear → Check for Updates** to check immediately.
+
 ### Build from Source
 
 ```bash

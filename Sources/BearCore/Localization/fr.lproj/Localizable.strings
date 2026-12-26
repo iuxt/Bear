@@ -351,6 +351,7 @@
 "settings.updates" = "Mises à jour";
 "settings.updates.section" = "Mises à jour automatiques";
 "settings.updates.auto_check" = "Vérifier les mises à jour automatiquement";
+"settings.updates.auto_install" = "Télécharger automatiquement les mises à jour et les installer à la fermeture";
 "settings.updates.frequency" = "Fréquence de vérification";
 "settings.updates.frequency.12h" = "Toutes les 12 heures";
 "settings.updates.frequency.24h" = "Toutes les 24 heures";
