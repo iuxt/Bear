@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "Notifica in caso di errore";
 "settings.notifications.hint" = "Questo è un interruttore globale. Se disattivato, nessuna notifica verrà inviata anche se le singole attività hanno le notifiche abilitate.";
 
-/* Backup */
-"settings.backup" = "Backup";
-"settings.backup.section" = "Backup automatico";
-"settings.backup.enable" = "Abilita backup programmato";
-"settings.backup.frequency" = "Frequenza di backup";
-"settings.backup.frequency.1h" = "Ogni ora";
-"settings.backup.frequency.6h" = "Ogni 6 ore";
-"settings.backup.frequency.12h" = "Ogni 12 ore";
-"settings.backup.frequency.24h" = "Ogni 24 ore";
-"settings.backup.max_count" = "Numero massimo di backup";
-"settings.backup.directory" = "Directory di backup";
-"settings.backup.choose_directory" = "Scegli...";
-"settings.backup.backup_now" = "Esegui backup ora";
-"settings.backup.open_directory" = "Apri nel Finder";
-"settings.backup.list" = "Backup";
-"settings.backup.no_backups" = "Nessun backup presente";
-"settings.backup.restore" = "Ripristina";
-"settings.backup.restore_confirm.title" = "Ripristinare dal backup?";
-"settings.backup.restore_confirm.message" = "Gli script in esecuzione verranno arrestati e il database attuale verrà sostituito con questo backup. Alcuni backup richiedono il riavvio dell’app.";
-"settings.backup.restore_confirm.cancel" = "Annulla";
-"settings.backup.restore_confirm.confirm" = "Ripristina";
-"settings.backup.restore_success" = "Ripristino riuscito";
-"settings.backup.restore_success.message" = "Il database è stato ripristinato. L'app si riavvierà ora.";
-"settings.backup.restore_failed" = "Ripristino non riuscito";
-"settings.backup.restore_failed.message" = "Impossibile ripristinare da questo backup. Il file di backup potrebbe essere danneggiato.";
-"settings.backup.delete_confirm.title" = "Eliminare il backup?";
-"settings.backup.delete_confirm.message" = "Questo backup verrà eliminato definitivamente. L'azione non può essere annullata.";
-"settings.backup.success" = "Backup riuscito";
-"settings.backup.success.message" = "Il database è stato sottoposto a backup con successo.";
-"settings.backup.success.no_change.message" = "Nessuna modifica dall'ultimo backup. Il tuo snapshot più recente è ancora valido, non è stato scritto alcun nuovo file.";
-"settings.backup.last_backup" = "Ultimo backup";
-"settings.backup.next_backup" = "Prossimo backup";
-"settings.backup.tasks_count" = "%d attività";
-"settings.backup.format.legacy" = "Formato precedente";
-"settings.backup.skipped.title" = "Backup saltato";
-"settings.backup.restoring" = "Ripristino in corso...";
+/* Import & Export */
+"settings.transfer" = "Importa ed esporta";
+"transfer.export" = "Esporta tutti i dati…";
+"transfer.import" = "Importa e ripristina…";
+"transfer.export_hint" = "Salva tutte le attività, la cronologia e i relativi file di output in un file .bearrecords.";
+"transfer.import_hint" = "Ripristina le attività e la cronologia da un file .bearrecords sostituendo i dati attuali.";
+"transfer.privacy" = "Il file non è crittografato. Conservalo al sicuro perché può contenere script, variabili di ambiente e dati sensibili.";
+"transfer.exported" = "Esportazione completata";
+"transfer.counts" = "Attività: %d · Esecuzioni: %d";
+"transfer.warning" = "L’importazione interrompe gli script in esecuzione e sostituisce tutte le attività e la cronologia. Le attività abilitate possono avviarsi automaticamente. Importa solo file attendibili.";
+"transfer.confirm" = "Sostituire tutti i dati?";
+"transfer.restore" = "Ripristina";
+"transfer.restored" = "Ripristino riuscito";
 
 "settings.logs" = "Registri";
 "settings.logs.section" = "Gestione registri";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "Domenica a mezzanotte";
 "cron.human.monthly_first" = "1 del mese a mezzanotte";
 "recovery.title" = "Errore database";
-"recovery.message" = "Impossibile aprire il database. Il file dei dati è stato conservato. Puoi ripristinare un backup nelle Impostazioni o individuare il file manualmente.";
+"recovery.message" = "Impossibile aprire il database. Il file dei dati è stato conservato. Importa un file .bearrecords nelle Impostazioni o individua il database manualmente.";
 "recovery.open_settings" = "Apri Impostazioni";
 "recovery.open_folder" = "Mostra file database";
 

@@ -64,7 +64,7 @@ final class LogRetentionManager {
         let mainContext = container.mainContext
         var deleted = 0
         do {
-            while !Task.isCancelled && !DatabaseBackup.shared.isRestoring {
+            while !Task.isCancelled && !RecordTransfer.shared.isRestoring {
                 let batch = try autoreleasepool {
                     let context = ModelContext(container)
                     let logs = try context.fetch(descriptor)

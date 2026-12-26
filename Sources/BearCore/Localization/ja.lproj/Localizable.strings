@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "タスク失敗時に通知";
 "settings.notifications.hint" = "これはグローバルスイッチです。無効にすると、個別タスクで通知が有効でも通知は送信されません。";
 
-/* Backup */
-"settings.backup" = "バックアップ";
-"settings.backup.section" = "自動バックアップ";
-"settings.backup.enable" = "定期バックアップを有効にする";
-"settings.backup.frequency" = "バックアップ頻度";
-"settings.backup.frequency.1h" = "1時間ごと";
-"settings.backup.frequency.6h" = "6時間ごと";
-"settings.backup.frequency.12h" = "12時間ごと";
-"settings.backup.frequency.24h" = "24時間ごと";
-"settings.backup.max_count" = "最大バックアップ数";
-"settings.backup.directory" = "バックアップ先";
-"settings.backup.choose_directory" = "選択...";
-"settings.backup.backup_now" = "今すぐバックアップ";
-"settings.backup.open_directory" = "Finderで開く";
-"settings.backup.list" = "バックアップ一覧";
-"settings.backup.no_backups" = "バックアップはまだありません";
-"settings.backup.restore" = "復元";
-"settings.backup.restore_confirm.title" = "バックアップから復元しますか？";
-"settings.backup.restore_confirm.message" = "実行中のスクリプトを停止し、現在のデータベースをこのバックアップで置き換えます。バックアップによってはアプリの再起動が必要です。";
-"settings.backup.restore_confirm.cancel" = "キャンセル";
-"settings.backup.restore_confirm.confirm" = "復元";
-"settings.backup.restore_success" = "復元成功";
-"settings.backup.restore_success.message" = "データベースが復元されました。アプリを再起動します。";
-"settings.backup.restore_failed" = "復元失敗";
-"settings.backup.restore_failed.message" = "このバックアップからの復元に失敗しました。バックアップファイルが破損している可能性があります。";
-"settings.backup.delete_confirm.title" = "バックアップを削除しますか？";
-"settings.backup.delete_confirm.message" = "このバックアップは完全に削除されます。この操作は取り消せません。";
-"settings.backup.success" = "バックアップ成功";
-"settings.backup.success.message" = "データベースのバックアップが完了しました。";
-"settings.backup.success.no_change.message" = "前回のバックアップから変更がありません。直近のスナップショットはそのまま有効で、新しいファイルは作成されませんでした。";
-"settings.backup.last_backup" = "前回のバックアップ";
-"settings.backup.next_backup" = "次回のバックアップ";
-"settings.backup.tasks_count" = "%d 件のタスク";
-"settings.backup.format.legacy" = "旧形式";
-"settings.backup.skipped.title" = "バックアップをスキップしました";
-"settings.backup.restoring" = "復元中...";
+/* Import & Export */
+"settings.transfer" = "読み込みと書き出し";
+"transfer.export" = "全記録を書き出す…";
+"transfer.import" = "読み込んで復元…";
+"transfer.export_hint" = "すべてのタスク、実行履歴、関連する出力ファイルを 1 つの .bearrecords ファイルに保存します。";
+"transfer.import_hint" = ".bearrecords ファイルからタスクと実行履歴を復元し、現在の記録を置き換えます。";
+"transfer.privacy" = "ファイルは暗号化されません。スクリプト、環境変数、機密情報を含む出力が保存される場合があるため、安全に保管してください。";
+"transfer.exported" = "書き出し完了";
+"transfer.counts" = "タスク %d 件、実行記録 %d 件";
+"transfer.warning" = "実行中のスクリプトが停止し、すべてのタスクと実行履歴が置き換えられます。有効なタスクは自動実行されることがあります。信頼できるファイルのみを読み込んでください。";
+"transfer.confirm" = "すべての記録を置き換えますか？";
+"transfer.restore" = "復元";
+"transfer.restored" = "復元成功";
 
 "settings.logs" = "ログ";
 "settings.logs.section" = "ログ管理";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "毎週日曜0時";
 "cron.human.monthly_first" = "毎月1日0時";
 "recovery.title" = "データベースエラー";
-"recovery.message" = "データベースを開けませんでした。データファイルは保持されています。設定からバックアップを復元するか、データベースファイルを手動で確認できます。";
+"recovery.message" = "データベースを開けませんでした。データファイルは保持されています。設定で .bearrecords ファイルを読み込むか、データベースファイルを手動で確認してください。";
 "recovery.open_settings" = "設定を開く";
 "recovery.open_folder" = "データベースファイルを表示";
 

@@ -43,6 +43,14 @@
 
 ## User guide
 
+### Import and export
+
+Choose **Export All Records** in **Settings → Import & Export** or the **File** menu to save tasks, run counts, retained history and associated output files in one `.bearrecords` file. Keep it safe. The file is unencrypted and may contain scripts, environment variables and sensitive output. Move external scripts, standalone streaming logs and app preferences separately.
+
+Choose **Import & Restore** and review the task and run counts. Confirming stops running scripts and replaces all records. Runs in progress at export appear as cancelled. Only import trusted files because enabled tasks can run automatically.
+
+Use **File → Import Tasks** with a task JSON file to add tasks while keeping existing records.
+
 ### Background programs
 
 After creating a background process, configure its restart policy, log path, maximum file size, and retained files under the editor’s Settings tab.

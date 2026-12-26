@@ -8,7 +8,7 @@ enum TaskLogFiles {
     /// the same context as Clear avoids a stale snapshot restoring cleared data.
     @MainActor
     static func backfillHistory(in container: ModelContainer, repairExistingPaths: Bool = true) async {
-        guard !Task.isCancelled, !DatabaseBackup.shared.isRestoring else { return }
+        guard !Task.isCancelled, !RecordTransfer.shared.isRestoring else { return }
         let context = container.mainContext
         let descriptor = FetchDescriptor<ExecutionLog>(predicate: #Predicate {
             !$0.outputFileDeleted && $0.statusRaw != "running"
@@ -18,7 +18,7 @@ enum TaskLogFiles {
         guard let root = LogFileWriter.logsDirectory(), let logs = try? context.fetch(descriptor) else { return }
         var directories: [String: URL] = [:]
         for (index, log) in logs.enumerated() {
-            if Task.isCancelled || DatabaseBackup.shared.isRestoring { return }
+            if Task.isCancelled || RecordTransfer.shared.isRestoring { return }
             do {
                 if log.modelContext != nil, let name = log.task?.name {
                     let directory = directories[name] ?? root.appendingPathComponent(LogFileWriter.slug(for: name), isDirectory: true)

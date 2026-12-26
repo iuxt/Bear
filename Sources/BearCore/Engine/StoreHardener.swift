@@ -41,7 +41,7 @@ public enum StoreHardener {
 
     /// Flush any pending WAL into the main DB. Safe to call while SwiftData holds
     /// the store open — SQLite coordinates concurrent checkpoints via its own
-    /// locking. Used after a backup restore to merge the restored -wal immediately.
+    /// locking. Called at shutdown before the app exits.
     public static func checkpoint(at url: URL) {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
         var db: OpaquePointer?

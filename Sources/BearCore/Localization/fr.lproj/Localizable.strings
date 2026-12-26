@@ -300,42 +300,19 @@
 "settings.notifications.on_success" = "Notifier en cas de succès";
 "settings.notifications.on_failure" = "Notifier en cas d'échec";
 "settings.notifications.hint" = "Ceci est un paramètre global. Lorsqu'il est désactivé, aucune notification ne sera envoyée même si des tâches individuelles ont les notifications activées.";
-/* Backup */
-"settings.backup" = "Sauvegarde";
-"settings.backup.section" = "Sauvegarde automatique";
-"settings.backup.enable" = "Activer la sauvegarde programmée";
-"settings.backup.frequency" = "Fréquence de sauvegarde";
-"settings.backup.frequency.1h" = "Toutes les heures";
-"settings.backup.frequency.6h" = "Toutes les 6 heures";
-"settings.backup.frequency.12h" = "Toutes les 12 heures";
-"settings.backup.frequency.24h" = "Toutes les 24 heures";
-"settings.backup.max_count" = "Nombre max de sauvegardes";
-"settings.backup.directory" = "Répertoire de sauvegarde";
-"settings.backup.choose_directory" = "Choisir...";
-"settings.backup.backup_now" = "Sauvegarder maintenant";
-"settings.backup.open_directory" = "Ouvrir dans le Finder";
-"settings.backup.list" = "Sauvegardes";
-"settings.backup.no_backups" = "Aucune sauvegarde";
-"settings.backup.restore" = "Restaurer";
-"settings.backup.restore_confirm.title" = "Restaurer depuis la sauvegarde ?";
-"settings.backup.restore_confirm.message" = "Les scripts en cours seront arrêtés et la base de données actuelle sera remplacée par cette sauvegarde. Certaines sauvegardes nécessitent un redémarrage de l’application.";
-"settings.backup.restore_confirm.cancel" = "Annuler";
-"settings.backup.restore_confirm.confirm" = "Restaurer";
-"settings.backup.restore_success" = "Restauration réussie";
-"settings.backup.restore_success.message" = "La base de données a été restaurée. L'application va redémarrer.";
-"settings.backup.restore_failed" = "Échec de la restauration";
-"settings.backup.restore_failed.message" = "Impossible de restaurer depuis cette sauvegarde. Le fichier de sauvegarde est peut-être corrompu.";
-"settings.backup.delete_confirm.title" = "Supprimer la sauvegarde ?";
-"settings.backup.delete_confirm.message" = "Cette sauvegarde sera définitivement supprimée. Cette action est irréversible.";
-"settings.backup.success" = "Sauvegarde réussie";
-"settings.backup.success.message" = "La base de données a été sauvegardée avec succès.";
-"settings.backup.success.no_change.message" = "Aucun changement depuis la dernière sauvegarde. Votre instantané le plus récent reste valide — aucun nouveau fichier n'a été écrit.";
-"settings.backup.last_backup" = "Dernière sauvegarde";
-"settings.backup.next_backup" = "Prochaine sauvegarde";
-"settings.backup.tasks_count" = "%d tâches";
-"settings.backup.format.legacy" = "Ancien format";
-"settings.backup.skipped.title" = "Sauvegarde ignorée";
-"settings.backup.restoring" = "Restauration en cours...";
+/* Import & Export */
+"settings.transfer" = "Import et export";
+"transfer.export" = "Tout exporter…";
+"transfer.import" = "Importer et restaurer…";
+"transfer.export_hint" = "Enregistrez les tâches, l’historique et les fichiers de sortie associés dans un fichier .bearrecords.";
+"transfer.import_hint" = "Restaurez les tâches et l’historique d’un fichier .bearrecords en remplaçant les données actuelles.";
+"transfer.privacy" = "Le fichier n’est pas chiffré. Conservez-le en lieu sûr, car il peut contenir des scripts, des variables d’environnement et des données sensibles.";
+"transfer.exported" = "Export terminé";
+"transfer.counts" = "Tâches : %d · Exécutions : %d";
+"transfer.warning" = "L’import arrête les scripts en cours et remplace toutes les tâches et l’historique. Les tâches activées peuvent démarrer automatiquement. Importez uniquement des fichiers fiables.";
+"transfer.confirm" = "Remplacer toutes les données ?";
+"transfer.restore" = "Restaurer";
+"transfer.restored" = "Restauration réussie";
 
 "settings.logs" = "Journaux";
 "settings.logs.section" = "Gestion des journaux";
@@ -440,7 +417,7 @@
 "cron.human.weekly_sunday" = "Dimanche à minuit";
 "cron.human.monthly_first" = "1er du mois à minuit";
 "recovery.title" = "Erreur de base de données";
-"recovery.message" = "La base de données n'a pas pu être ouverte. Votre fichier de données a été conservé. Vous pouvez restaurer une sauvegarde dans les Réglages ou localiser le fichier manuellement.";
+"recovery.message" = "La base de données n’a pas pu être ouverte. Votre fichier de données a été conservé. Importez un fichier .bearrecords dans les Réglages ou localisez la base de données manuellement.";
 "recovery.open_settings" = "Ouvrir les Réglages";
 "recovery.open_folder" = "Afficher le fichier";
 

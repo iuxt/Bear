@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "Bei Aufgabenfehler benachrichtigen";
 "settings.notifications.hint" = "Dies ist ein globaler Schalter. Wenn deaktiviert, werden keine Aufgabenbenachrichtigungen gesendet, auch wenn einzelne Aufgaben Benachrichtigungen aktiviert haben.";
 
-/* Backup */
-"settings.backup" = "Backup";
-"settings.backup.section" = "Automatisches Backup";
-"settings.backup.enable" = "Geplantes Backup aktivieren";
-"settings.backup.frequency" = "Backup-Häufigkeit";
-"settings.backup.frequency.1h" = "Stündlich";
-"settings.backup.frequency.6h" = "Alle 6 Stunden";
-"settings.backup.frequency.12h" = "Alle 12 Stunden";
-"settings.backup.frequency.24h" = "Alle 24 Stunden";
-"settings.backup.max_count" = "Maximale Backups";
-"settings.backup.directory" = "Backup-Verzeichnis";
-"settings.backup.choose_directory" = "Auswählen...";
-"settings.backup.backup_now" = "Jetzt sichern";
-"settings.backup.open_directory" = "Im Finder öffnen";
-"settings.backup.list" = "Backups";
-"settings.backup.no_backups" = "Noch keine Backups";
-"settings.backup.restore" = "Wiederherstellen";
-"settings.backup.restore_confirm.title" = "Aus Backup wiederherstellen?";
-"settings.backup.restore_confirm.message" = "Laufende Skripte werden beendet und die aktuelle Datenbank wird durch dieses Backup ersetzt. Einige Backups erfordern einen Neustart der App.";
-"settings.backup.restore_confirm.cancel" = "Abbrechen";
-"settings.backup.restore_confirm.confirm" = "Wiederherstellen";
-"settings.backup.restore_success" = "Wiederherstellung erfolgreich";
-"settings.backup.restore_success.message" = "Die Datenbank wurde wiederhergestellt. Die App wird jetzt neu gestartet.";
-"settings.backup.restore_failed" = "Wiederherstellung fehlgeschlagen";
-"settings.backup.restore_failed.message" = "Wiederherstellung aus diesem Backup fehlgeschlagen. Die Backup-Datei ist möglicherweise beschädigt.";
-"settings.backup.delete_confirm.title" = "Backup löschen?";
-"settings.backup.delete_confirm.message" = "Dieses Backup wird dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.";
-"settings.backup.success" = "Backup erfolgreich";
-"settings.backup.success.message" = "Die Datenbank wurde erfolgreich gesichert.";
-"settings.backup.success.no_change.message" = "Seit dem letzten Backup gab es keine Änderungen. Dein letzter Snapshot ist weiterhin gültig — es wurde keine neue Datei geschrieben.";
-"settings.backup.last_backup" = "Letztes Backup";
-"settings.backup.next_backup" = "Nächstes Backup";
-"settings.backup.tasks_count" = "%d Aufgaben";
-"settings.backup.format.legacy" = "Altes Format";
-"settings.backup.skipped.title" = "Backup übersprungen";
-"settings.backup.restoring" = "Wiederherstellung läuft...";
+/* Import & Export */
+"settings.transfer" = "Import und Export";
+"transfer.export" = "Alle Daten exportieren…";
+"transfer.import" = "Importieren und wiederherstellen…";
+"transfer.export_hint" = "Alle Aufgaben, Ausführungen und zugehörigen Ausgabedateien in einer .bearrecords-Datei sichern.";
+"transfer.import_hint" = "Aufgaben und Verlauf aus einer .bearrecords-Datei wiederherstellen und aktuelle Daten ersetzen.";
+"transfer.privacy" = "Die Datei ist unverschlüsselt und kann Skripte, Umgebungsvariablen und vertrauliche Ausgaben enthalten. Sicher aufbewahren.";
+"transfer.exported" = "Export abgeschlossen";
+"transfer.counts" = "Aufgaben: %d · Ausführungen: %d";
+"transfer.warning" = "Der Import stoppt laufende Skripte und ersetzt alle Aufgaben und den Verlauf. Aktivierte Aufgaben können automatisch starten. Nur vertrauenswürdige Dateien importieren.";
+"transfer.confirm" = "Alle Einträge ersetzen?";
+"transfer.restore" = "Wiederherstellen";
+"transfer.restored" = "Wiederherstellung erfolgreich";
 
 "settings.logs" = "Protokolle";
 "settings.logs.section" = "Protokollverwaltung";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "Sonntag um Mitternacht";
 "cron.human.monthly_first" = "1. des Monats um Mitternacht";
 "recovery.title" = "Datenbankfehler";
-"recovery.message" = "Die Datenbank konnte nicht geöffnet werden. Ihre Datendatei wurde beibehalten. Sie können ein Backup in den Einstellungen wiederherstellen oder die Datenbankdatei manuell suchen.";
+"recovery.message" = "Die Datenbank konnte nicht geöffnet werden. Ihre Datendatei wurde beibehalten. Importieren Sie eine .bearrecords-Datei in den Einstellungen oder suchen Sie die Datenbankdatei manuell.";
 "recovery.open_settings" = "Einstellungen öffnen";
 "recovery.open_folder" = "Datenbankdatei anzeigen";
 

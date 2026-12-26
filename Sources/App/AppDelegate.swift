@@ -18,7 +18,7 @@ func presentErrorAlert(titleKey: String, messageKey: String, error: Error) {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
-    /// Armed by internal restart flows such as legacy-backup restore
+    /// Armed by internal restart flows such as database recovery
     /// that already confirmed the quit with the user — `applicationShouldTerminate`
     /// then quits without showing the confirmation dialog again.
     @MainActor static var shouldReallyQuit = false
@@ -225,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return tasks.filter { runningIDs.contains($0.id) }.map(\.name)
     }
 
-    /// Pre-flight for internal restart flows such as legacy-backup restore:
+    /// Pre-flight for internal restart flows such as database recovery:
     /// when scripts are running, ask BEFORE the flow spawns its
     /// relaunch helper and arms `shouldReallyQuit` — once the helper is
     /// running, a cancelled quit would leave it racing against a live app.

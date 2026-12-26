@@ -4,7 +4,7 @@ import Testing
 import BearCore
 @testable import BearApp
 
-@Suite("File ownership and snapshot recovery")
+@Suite("File ownership and record replacement")
 struct StorageRegressionTests {
     private let fm = FileManager.default
 
@@ -80,9 +80,6 @@ struct StorageRegressionTests {
         writer.append(Data("keep".utf8))
         writer.close()
         #expect(LogFileWriter(taskName: "b", taskId: other.id, path: url.path, append: true) == nil)
-        let restored = TaskExporter.restoreTask(from: TaskExporter.makeBackupTask(owner))
-        #expect(LogFileWriter.owns(url, owner: restored.id))
-        #expect(TaskExporter.makeExported(owner).serviceLogOwner == nil)
         owner.serviceLogEnabled = false
         try context.save()
         for task in [other, owner] {
@@ -95,77 +92,6 @@ struct StorageRegressionTests {
         other.serviceLogPath = external.path
         try ScriptExecutor().clearLogs(for: other, in: context)
         #expect(try String(contentsOf: external, encoding: .utf8) == "original")
-    }
-
-    @Test("Listing and cleanup reject unrelated, active, linked and changed legacy directories")
-    @MainActor
-    func legacyDirectories() throws {
-        let root = try temporaryDirectory()
-        defer { try? fm.removeItem(at: root) }
-        let base = "default.store"
-        func make(_ name: String) throws -> URL {
-            let url = root.appendingPathComponent(name, isDirectory: true)
-            try fm.createDirectory(at: url, withIntermediateDirectories: true)
-            try Data("store".utf8).write(to: url.appendingPathComponent(base))
-            return url
-        }
-        let foreign = try make("OtherProject")
-        let mixed = try make("2024-04-01T10-00-00Z")
-        let active = try make("2024-04-02T10-00-00Z").appendingPathComponent(base)
-        let valid = try make("2024-04-03T10-00-00Z")
-        try Data().write(to: mixed.appendingPathComponent("note.txt"))
-        try fm.createSymbolicLink(at: root.appendingPathComponent("2024-04-04T10-00-00Z"),
-                                  withDestinationURL: valid)
-        let entries = DatabaseBackup.entries(in: root, legacyStoreName: base, activeStore: active)
-        #expect(entries.count == 1)
-        let entry = try #require(entries.first)
-        #expect(entry.url.resolvingSymlinksInPath().path == valid.resolvingSymlinksInPath().path)
-        let note = valid.appendingPathComponent("added-after-listing")
-        try Data().write(to: note)
-        DatabaseBackup.remove(entry, storeName: base, activeStore: active)
-        DatabaseBackup.pruneOldBackups(in: root, keeping: 1, legacyStoreName: base, activeStore: active)
-        for url in [note, active, foreign, mixed, valid.appendingPathComponent(base)] {
-            #expect(fm.fileExists(atPath: url.path))
-        }
-        try fm.removeItem(at: note)
-        DatabaseBackup.remove(entry, storeName: base, activeStore: active)
-        #expect(!fm.fileExists(atPath: valid.path))
-    }
-
-    @Test("Retention uses snapshot dates, protects the committed file and retains the remaining run budget")
-    @MainActor
-    func snapshotOrdering() throws {
-        let root = try temporaryDirectory()
-        defer { try? fm.removeItem(at: root) }
-        let task = ScheduledTask(name: "limited", endRepeatType: .afterCount, endRepeatCount: 10)
-        let initial = TaskExporter.makeBackupTask(task)
-        task.executionCount = 9
-        let current = TaskExporter.makeBackupTask(task)
-        #expect(DatabaseBackup.computeContentHash(tasks: [initial]) != DatabaseBackup.computeContentHash(tasks: [current]))
-        #expect(TaskExporter.makeExported(task).executionCount == nil)
-        let old = root.appendingPathComponent("saved.bearbackup")
-        let new = root.appendingPathComponent("2026-01-01T01-02-03Z.bearbackup")
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        func write(_ item: TaskExporter.ExportedTask, at date: Date, to url: URL) throws {
-            let payload = BackupPayload(format: BackupPayload.currentFormat, appVersion: "test",
-                                        exportDate: date, taskCount: 1, tasks: [item], contentHash: nil)
-            try encoder.encode(payload).write(to: url)
-        }
-        try write(initial, at: Date(timeIntervalSince1970: 123), to: old)
-        try write(current, at: Date(), to: new)
-        #expect(DatabaseBackup.entries(in: root, legacyStoreName: "default.store").first?.url.lastPathComponent == new.lastPathComponent)
-        DatabaseBackup.pruneOldBackups(in: root, keeping: 1, legacyStoreName: "default.store")
-        #expect(!fm.fileExists(atPath: old.path))
-        try write(initial, at: Date().addingTimeInterval(3600), to: old)
-        DatabaseBackup.pruneOldBackups(in: root, keeping: 1, legacyStoreName: "default.store", protecting: new)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let stored = try decoder.decode(BackupPayload.self, from: Data(contentsOf: new))
-        let restored = TaskExporter.makeTask(from: try #require(stored.tasks.first))
-        #expect(restored.executionCount == 9)
-        #expect(restored.endRepeatCount == 10)
-        #expect(!fm.fileExists(atPath: old.path))
     }
 
     @Test("Only committed restores remove the previous execution files", arguments: [true, false])
@@ -187,11 +113,15 @@ struct StorageRegressionTests {
         task.serviceLogPath = custom.path
         context.insert(log)
         try context.save()
-        let payload = BackupPayload(format: BackupPayload.currentFormat, appVersion: "test",
-                                    exportDate: Date(), taskCount: 0, tasks: [], contentHash: nil)
-        _ = DatabaseBackup.applyPayloadOnBackground(payload, in: context) { context in
-            guard success else { throw CocoaError(.fileWriteUnknown) }
-            try context.save()
+        let urlForImport = root.appendingPathComponent("empty.bearrecords")
+        try RecordArchive.write(from: ModelContext(try memoryContainer()), to: urlForImport)
+        let archive = try RecordArchive(reading: urlForImport)
+        if success {
+            try archive.replaceRecords(in: context)
+        } else {
+            #expect(throws: (any Error).self) {
+                try archive.replaceRecords(in: context) { _ in throw CocoaError(.fileWriteUnknown) }
+            }
         }
         #expect(fm.fileExists(atPath: url.path) == !success)
         #expect(fm.fileExists(atPath: custom.path))

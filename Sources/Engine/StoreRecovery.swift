@@ -6,35 +6,19 @@ import BearCore
 /// Stages and validates replacements before touching the live database.
 /// Original store files are preserved beside the database for manual recovery.
 enum StoreRecovery {
-    static func restore(_ tasks: [TaskExporter.ExportedTask], to storeURL: URL) throws {
+    static func restore(_ archive: RecordArchive, to storeURL: URL, logRoot: URL? = nil) throws {
         try withStaging(at: storeURL) { staging in
             let source = staging.appendingPathComponent("source.store")
             let schema = Schema([ScheduledTask.self, ExecutionLog.self])
             let configuration = ModelConfiguration(schema: schema, url: source)
             let container = try ModelContainer(for: schema, configurations: [configuration])
             let context = ModelContext(container)
-            for item in tasks { context.insert(TaskExporter.restoreTask(from: item)) }
-            try context.save()
-            let ready = staging.appendingPathComponent("ready.store")
-            try snapshot(from: source, to: ready)
-            try install(ready, at: storeURL, staging: staging)
-        }
-    }
-
-    static func restoreLegacy(from backupURL: URL, to storeURL: URL) throws {
-        try withStaging(at: storeURL) { staging in
-            let source = staging.appendingPathComponent("source.store")
-            let fm = FileManager.default
-            // Copy WAL too: committed data may not yet be in the main file.
-            // SHM is rebuilt locally, so the backup itself is never modified.
-            try fm.copyItem(at: backupURL, to: source)
-            let wal = URL(fileURLWithPath: backupURL.path + "-wal")
-            if fm.fileExists(atPath: wal.path) {
-                try fm.copyItem(at: wal, to: URL(fileURLWithPath: source.path + "-wal"))
+            try archive.replaceRecords(in: context, logRoot: logRoot) { context in
+                try context.save()
+                let ready = staging.appendingPathComponent("ready.store")
+                try snapshot(from: source, to: ready)
+                try install(ready, at: storeURL, staging: staging)
             }
-            let ready = staging.appendingPathComponent("ready.store")
-            try snapshot(from: source, to: ready)
-            try install(ready, at: storeURL, staging: staging)
         }
     }
 

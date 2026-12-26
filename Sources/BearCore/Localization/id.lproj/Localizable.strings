@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "Notifikasi saat Tugas Gagal";
 "settings.notifications.hint" = "Ini adalah pengaturan global. Jika dinonaktifkan, tidak ada notifikasi tugas yang akan dikirim meskipun tugas individual memiliki notifikasi yang diaktifkan.";
 
-/* Backup */
-"settings.backup" = "Cadangan";
-"settings.backup.section" = "Pencadangan Otomatis";
-"settings.backup.enable" = "Aktifkan Pencadangan Terjadwal";
-"settings.backup.frequency" = "Frekuensi Pencadangan";
-"settings.backup.frequency.1h" = "Setiap Jam";
-"settings.backup.frequency.6h" = "Setiap 6 Jam";
-"settings.backup.frequency.12h" = "Setiap 12 Jam";
-"settings.backup.frequency.24h" = "Setiap 24 Jam";
-"settings.backup.max_count" = "Jumlah Cadangan Maksimum";
-"settings.backup.directory" = "Direktori Cadangan";
-"settings.backup.choose_directory" = "Pilih...";
-"settings.backup.backup_now" = "Cadangkan Sekarang";
-"settings.backup.open_directory" = "Buka di Finder";
-"settings.backup.list" = "Daftar Cadangan";
-"settings.backup.no_backups" = "Belum ada cadangan";
-"settings.backup.restore" = "Pulihkan";
-"settings.backup.restore_confirm.title" = "Pulihkan dari Cadangan?";
-"settings.backup.restore_confirm.message" = "Skrip yang sedang berjalan akan dihentikan, dan basis data saat ini akan diganti dengan cadangan ini. Beberapa cadangan memerlukan mulai ulang aplikasi.";
-"settings.backup.restore_confirm.cancel" = "Batal";
-"settings.backup.restore_confirm.confirm" = "Pulihkan";
-"settings.backup.restore_success" = "Pemulihan Berhasil";
-"settings.backup.restore_success.message" = "Database telah dipulihkan. Aplikasi akan dimulai ulang sekarang.";
-"settings.backup.restore_failed" = "Pemulihan Gagal";
-"settings.backup.restore_failed.message" = "Gagal memulihkan dari cadangan ini. File cadangan mungkin rusak.";
-"settings.backup.delete_confirm.title" = "Hapus Cadangan?";
-"settings.backup.delete_confirm.message" = "Cadangan ini akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.";
-"settings.backup.success" = "Pencadangan Berhasil";
-"settings.backup.success.message" = "Database berhasil dicadangkan.";
-"settings.backup.success.no_change.message" = "Tidak ada perubahan sejak pencadangan terakhir. Snapshot terbaru Anda masih valid — tidak ada file baru yang ditulis.";
-"settings.backup.last_backup" = "Cadangan Terakhir";
-"settings.backup.next_backup" = "Cadangan Berikutnya";
-"settings.backup.tasks_count" = "%d tugas";
-"settings.backup.format.legacy" = "Format Lama";
-"settings.backup.skipped.title" = "Pencadangan Dilewati";
-"settings.backup.restoring" = "Memulihkan...";
+/* Import & Export */
+"settings.transfer" = "Impor dan Ekspor";
+"transfer.export" = "Ekspor Semua Catatan…";
+"transfer.import" = "Impor dan Pulihkan…";
+"transfer.export_hint" = "Simpan semua tugas, riwayat eksekusi, dan file keluaran terkait dalam satu file .bearrecords.";
+"transfer.import_hint" = "Pulihkan tugas dan riwayat eksekusi dari file .bearrecords untuk menggantikan catatan saat ini.";
+"transfer.privacy" = "File tidak dienkripsi dan mungkin berisi skrip, variabel lingkungan, dan keluaran sensitif. Simpan di tempat yang aman.";
+"transfer.exported" = "Ekspor Selesai";
+"transfer.counts" = "Tugas: %d · Eksekusi: %d";
+"transfer.warning" = "Impor menghentikan skrip yang berjalan dan mengganti semua tugas serta riwayat eksekusi. Tugas aktif dapat berjalan otomatis. Hanya impor file tepercaya.";
+"transfer.confirm" = "Ganti semua catatan?";
+"transfer.restore" = "Pulihkan";
+"transfer.restored" = "Pemulihan Berhasil";
 
 "settings.logs" = "Log";
 "settings.logs.section" = "Manajemen Log";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "Minggu tengah malam";
 "cron.human.monthly_first" = "Tanggal 1 tengah malam";
 "recovery.title" = "Error Database";
-"recovery.message" = "Database tidak dapat dibuka. File data Anda telah disimpan. Anda dapat memulihkan dari cadangan di Pengaturan atau mencari file database secara manual.";
+"recovery.message" = "Database tidak dapat dibuka. File data Anda tetap tersimpan. Impor file .bearrecords di Pengaturan atau cari file database secara manual.";
 "recovery.open_settings" = "Buka Pengaturan";
 "recovery.open_folder" = "Tampilkan File Database";
 

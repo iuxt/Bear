@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "Уведомлять при ошибке";
 "settings.notifications.hint" = "Это глобальный переключатель. При отключении уведомления не будут отправляться, даже если они включены для отдельных задач.";
 
-/* Backup */
-"settings.backup" = "Резервное копирование";
-"settings.backup.section" = "Автоматическое резервное копирование";
-"settings.backup.enable" = "Включить резервное копирование по расписанию";
-"settings.backup.frequency" = "Частота копирования";
-"settings.backup.frequency.1h" = "Каждый час";
-"settings.backup.frequency.6h" = "Каждые 6 часов";
-"settings.backup.frequency.12h" = "Каждые 12 часов";
-"settings.backup.frequency.24h" = "Каждые 24 часа";
-"settings.backup.max_count" = "Макс. количество копий";
-"settings.backup.directory" = "Каталог резервных копий";
-"settings.backup.choose_directory" = "Выбрать...";
-"settings.backup.backup_now" = "Создать копию сейчас";
-"settings.backup.open_directory" = "Открыть в Finder";
-"settings.backup.list" = "Резервные копии";
-"settings.backup.no_backups" = "Резервных копий пока нет";
-"settings.backup.restore" = "Восстановить";
-"settings.backup.restore_confirm.title" = "Восстановить из резервной копии?";
-"settings.backup.restore_confirm.message" = "Выполняющиеся скрипты будут остановлены, а текущая база данных будет заменена этой резервной копией. Для некоторых копий потребуется перезапуск приложения.";
-"settings.backup.restore_confirm.cancel" = "Отмена";
-"settings.backup.restore_confirm.confirm" = "Восстановить";
-"settings.backup.restore_success" = "Восстановление выполнено";
-"settings.backup.restore_success.message" = "База данных восстановлена. Приложение сейчас перезапустится.";
-"settings.backup.restore_failed" = "Ошибка восстановления";
-"settings.backup.restore_failed.message" = "Не удалось восстановить из этой резервной копии. Файл резервной копии может быть повреждён.";
-"settings.backup.delete_confirm.title" = "Удалить резервную копию?";
-"settings.backup.delete_confirm.message" = "Эта резервная копия будет удалена навсегда. Это действие нельзя отменить.";
-"settings.backup.success" = "Резервная копия создана";
-"settings.backup.success.message" = "База данных успешно сохранена в резервную копию.";
-"settings.backup.success.no_change.message" = "С момента последнего копирования изменений не было — последний снимок по-прежнему актуален, новый файл не создавался.";
-"settings.backup.last_backup" = "Последняя копия";
-"settings.backup.next_backup" = "Следующая копия";
-"settings.backup.tasks_count" = "Задач: %d";
-"settings.backup.format.legacy" = "Устаревший формат";
-"settings.backup.skipped.title" = "Резервное копирование пропущено";
-"settings.backup.restoring" = "Восстановление...";
+/* Import & Export */
+"settings.transfer" = "Импорт и экспорт";
+"transfer.export" = "Экспорт всех записей…";
+"transfer.import" = "Импорт и восстановление…";
+"transfer.export_hint" = "Сохраните все задачи, историю запусков и связанные файлы вывода в одном файле .bearrecords.";
+"transfer.import_hint" = "Восстановите задачи и историю запусков из файла .bearrecords с заменой текущих записей.";
+"transfer.privacy" = "Файл не зашифрован. Храните его в надёжном месте, так как он может содержать скрипты, переменные окружения и конфиденциальные данные.";
+"transfer.exported" = "Экспорт завершён";
+"transfer.counts" = "Задач: %d · Запусков: %d";
+"transfer.warning" = "Импорт остановит работающие скрипты и заменит все задачи и историю запусков. Включённые задачи могут запускаться автоматически. Импортируйте файлы только из надёжных источников.";
+"transfer.confirm" = "Заменить все записи?";
+"transfer.restore" = "Восстановить";
+"transfer.restored" = "Восстановление выполнено";
 
 "settings.logs" = "Журнал";
 "settings.logs.section" = "Управление журналом";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "Воскресенье в полночь";
 "cron.human.monthly_first" = "1-е число месяца в полночь";
 "recovery.title" = "Ошибка базы данных";
-"recovery.message" = "Не удалось открыть базу данных. Файл данных сохранён. Вы можете восстановить резервную копию в Настройках или найти файл базы данных вручную.";
+"recovery.message" = "Не удалось открыть базу данных. Файл данных сохранён. Импортируйте файл .bearrecords в настройках или найдите файл базы данных вручную.";
 "recovery.open_settings" = "Открыть Настройки";
 "recovery.open_folder" = "Показать файл БД";
 

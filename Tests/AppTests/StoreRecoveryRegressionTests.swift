@@ -58,60 +58,31 @@ struct StoreRecoveryRegressionTests {
         #expect(try Data(contentsOf: wal) == Data("interrupted-wal".utf8))
     }
 
-    @Test("Invalid or missing legacy backups leave all live files untouched")
-    func invalidLegacyDoesNotTouchLiveStore() throws {
-        let root = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let live = root.appendingPathComponent("live.store")
-        let source = root.appendingPathComponent("backup.store")
-        for suffix in ["", "-wal", "-shm"] {
-            try Data("live\(suffix)".utf8).write(to: URL(fileURLWithPath: live.path + suffix))
-        }
-        for exists in [false, true] {
-            if exists { try Data("not a SQLite database".utf8).write(to: source) }
-            #expect(throws: (any Error).self) { try StoreRecovery.restoreLegacy(from: source, to: live) }
-            for suffix in ["", "-wal", "-shm"] {
-                #expect(try Data(contentsOf: URL(fileURLWithPath: live.path + suffix)) == Data("live\(suffix)".utf8))
-            }
-        }
-    }
-
-    @Test("Legacy recovery snapshots committed WAL data and preserves the old store")
+    @Test("Record recovery preserves the original store and sidecars")
     @MainActor
-    func legacyWALRecovery() throws {
+    func recordRecovery() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        let source = root.appendingPathComponent("backup.store")
+        let archive = try makeArchive(in: root)
         let live = root.appendingPathComponent("live.store")
-        let schema = Schema([ScheduledTask.self, ExecutionLog.self])
-        let sourceContainer = try ModelContainer(for: schema,
-            configurations: [ModelConfiguration(schema: schema, url: source)])
-        let task = ScheduledTask(name: "From WAL", scriptBody: "echo restored")
-        task.scheduleAnchorTimeZoneIdentifier = "GMT"
-        sourceContainer.mainContext.insert(task)
-        try sourceContainer.mainContext.save()
-        #expect(FileManager.default.fileExists(atPath: source.path + "-wal"))
-        let originalMain = try Data(contentsOf: source)
-        let originalWAL = try Data(contentsOf: URL(fileURLWithPath: source.path + "-wal"))
         let original = Data("original live main".utf8)
         try original.write(to: live)
         for suffix in ["-wal", "-shm"] {
             try Data("old\(suffix)".utf8).write(to: URL(fileURLWithPath: live.path + suffix))
         }
-        try StoreRecovery.restoreLegacy(from: source, to: live)
+        try StoreRecovery.restore(archive, to: live)
         #expect(!FileManager.default.fileExists(atPath: live.path + "-wal"))
         #expect(!FileManager.default.fileExists(atPath: live.path + "-shm"))
-        #expect(try Data(contentsOf: source) == originalMain)
-        #expect(try Data(contentsOf: URL(fileURLWithPath: source.path + "-wal")) == originalWAL)
         let preserved = try #require(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
             .first(where: { $0.lastPathComponent.hasPrefix("recovery-original-") }))
         #expect(try Data(contentsOf: preserved.appendingPathComponent(live.lastPathComponent)) == original)
         #expect(try Data(contentsOf: preserved.appendingPathComponent(live.lastPathComponent + "-wal")) == Data("old-wal".utf8))
+        let schema = Schema([ScheduledTask.self, ExecutionLog.self])
         let restored = try ModelContainer(for: schema,
             configurations: [ModelConfiguration(schema: schema, url: live)])
         let tasks = try restored.mainContext.fetch(FetchDescriptor<ScheduledTask>())
         #expect(tasks.count == 1)
-        #expect(tasks.first?.name == "From WAL")
+        #expect(tasks.first?.name == "restored")
         #expect(tasks.first?.scheduleAnchorTimeZoneIdentifier == "GMT")
     }
 
@@ -120,8 +91,7 @@ struct StoreRecoveryRegressionTests {
     func failedInstallationRollsBack() throws {
         let root = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
-        let backup = root.appendingPathComponent("backup.store")
-        try StoreRecovery.restore([TaskExporter.makeExported(ScheduledTask(name: "restored"))], to: backup)
+        let archive = try makeArchive(in: root)
         // A main-path directory makes the final rename fail after staging sidecars.
         let live = root.appendingPathComponent("live.store")
         try FileManager.default.createDirectory(at: live, withIntermediateDirectories: true)
@@ -130,7 +100,7 @@ struct StoreRecoveryRegressionTests {
         for suffix in ["-wal", "-shm"] {
             try Data("live\(suffix)".utf8).write(to: URL(fileURLWithPath: live.path + suffix))
         }
-        #expect(throws: (any Error).self) { try StoreRecovery.restoreLegacy(from: backup, to: live) }
+        #expect(throws: (any Error).self) { try StoreRecovery.restore(archive, to: live) }
         #expect(try Data(contentsOf: marker) == Data("original".utf8))
         for suffix in ["-wal", "-shm"] {
             #expect(try Data(contentsOf: URL(fileURLWithPath: live.path + suffix)) == Data("live\(suffix)".utf8))
@@ -146,10 +116,20 @@ struct StoreRecoveryRegressionTests {
         #expect(sqlite3_open(source.path, &db) == SQLITE_OK)
         #expect(sqlite3_exec(db, "CREATE TABLE other (value TEXT)", nil, nil, nil) == SQLITE_OK)
         sqlite3_close(db)
-        let live = root.appendingPathComponent("live.store")
-        try Data("original".utf8).write(to: live)
-        #expect(throws: (any Error).self) { try StoreRecovery.restoreLegacy(from: source, to: live) }
-        #expect(try Data(contentsOf: live) == Data("original".utf8))
+        #expect(throws: (any Error).self) { try RecordArchive(reading: source) }
+    }
+
+    private func makeArchive(in root: URL) throws -> RecordArchive {
+        let container = try ModelContainer(for: ScheduledTask.self, ExecutionLog.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = ModelContext(container)
+        let task = ScheduledTask(name: "restored")
+        task.scheduleAnchorTimeZoneIdentifier = "GMT"
+        context.insert(task)
+        try context.save()
+        let url = root.appendingPathComponent("records.bearrecords")
+        try RecordArchive.write(from: context, to: url)
+        return try RecordArchive(reading: url)
     }
 
     private func temporaryDirectory() throws -> URL {

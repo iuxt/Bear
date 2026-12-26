@@ -20,7 +20,7 @@ struct TaskExporterTests {
         #expect(!restored.hasTime)
     }
 
-    @Test("Older backups preserve task settings and discard retired notification fields")
+    @Test("Task JSON preserves settings and discard retired notification fields")
     func importsLegacyNotificationSettings() throws {
         let data = Data(#"""
         {

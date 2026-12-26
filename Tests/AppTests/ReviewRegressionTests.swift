@@ -56,7 +56,7 @@ struct ReviewRegressionTests {
         #expect(TaskScheduler.shared.computeNextRunDate(for: monthly, after: utc("2026-03-01T00:00:00Z")) == utc("2026-03-31T09:00:00Z"))
     }
 
-    @Test("System-zone rebasing preserves civil anchors and backup metadata")
+    @Test("System-zone rebasing preserves civil anchors and exported schedule metadata")
     @MainActor
     func systemZoneAnchorsSurviveRestartAndExport() throws {
         let task = ScheduledTask(scheduledDate: utc("2026-01-01T09:00:00Z"), endRepeatDate: utc("2026-12-31T23:00:00Z"), isEnabled: false)

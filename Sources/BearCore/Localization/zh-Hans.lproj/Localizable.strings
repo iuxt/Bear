@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "任务失败时通知";
 "settings.notifications.hint" = "这是全局开关。关闭后，即使任务单独开启了通知，也不会发送提醒。";
 
-/* 备份 */
-"settings.backup" = "备份";
-"settings.backup.section" = "自动备份";
-"settings.backup.enable" = "启用定时备份";
-"settings.backup.frequency" = "备份频率";
-"settings.backup.frequency.1h" = "每小时";
-"settings.backup.frequency.6h" = "每 6 小时";
-"settings.backup.frequency.12h" = "每 12 小时";
-"settings.backup.frequency.24h" = "每 24 小时";
-"settings.backup.max_count" = "最大备份数";
-"settings.backup.directory" = "备份目录";
-"settings.backup.choose_directory" = "选择...";
-"settings.backup.backup_now" = "立即备份";
-"settings.backup.open_directory" = "在 Finder 中打开";
-"settings.backup.list" = "备份列表";
-"settings.backup.no_backups" = "暂无备份";
-"settings.backup.restore" = "恢复";
-"settings.backup.restore_confirm.title" = "从备份恢复？";
-"settings.backup.restore_confirm.message" = "正在运行的脚本将被停止，当前数据库将被此备份替换。部分备份需要重启应用。";
-"settings.backup.restore_confirm.cancel" = "取消";
-"settings.backup.restore_confirm.confirm" = "恢复";
-"settings.backup.restore_success" = "恢复成功";
-"settings.backup.restore_success.message" = "已从备份中恢复任务和模板。";
-"settings.backup.restore_failed" = "恢复失败";
-"settings.backup.restore_failed.message" = "无法从此备份恢复，备份文件可能已损坏。";
-"settings.backup.delete_confirm.title" = "删除备份？";
-"settings.backup.delete_confirm.message" = "此备份将被永久删除，此操作不可撤销。";
-"settings.backup.success" = "备份成功";
-"settings.backup.success.message" = "数据库已成功备份。";
-"settings.backup.success.no_change.message" = "数据自上次备份以来没有变化，最新一份备份依然有效，本次未生成新文件。";
-"settings.backup.last_backup" = "上次备份";
-"settings.backup.next_backup" = "下次备份";
-"settings.backup.tasks_count" = "%d 个任务";
-"settings.backup.format.legacy" = "旧格式";
-"settings.backup.skipped.title" = "备份已跳过";
-"settings.backup.restoring" = "正在恢复...";
+/* Import & Export */
+"settings.transfer" = "导入导出";
+"transfer.export" = "导出全部记录…";
+"transfer.import" = "导入并还原…";
+"transfer.export_hint" = "将所有任务、执行历史和对应的输出文件保存到一个 .bearrecords 文件。";
+"transfer.import_hint" = "从 .bearrecords 文件还原任务和执行历史，替换当前记录。";
+"transfer.privacy" = "文件未加密，可能包含脚本、环境变量和敏感输出。请妥善保管。";
+"transfer.exported" = "导出成功";
+"transfer.counts" = "%d 个任务，%d 条执行记录";
+"transfer.warning" = "导入会停止正在运行的脚本，并替换所有任务和执行历史。启用的任务可能自动运行，请只导入可信文件。";
+"transfer.confirm" = "导入并替换全部记录？";
+"transfer.restore" = "恢复";
+"transfer.restored" = "恢复成功";
 
 "settings.logs" = "日志";
 "settings.logs.section" = "日志管理";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "每周日零点";
 "cron.human.monthly_first" = "每月 1 日零点";
 "recovery.title" = "数据库错误";
-"recovery.message" = "数据库无法打开，您的数据文件已保留。您可以在设置中从备份恢复，或手动定位数据库文件。";
+"recovery.message" = "数据库无法打开，原数据文件已保留。你可以在设置中导入 .bearrecords 文件，或手动定位数据库文件。";
 "recovery.open_settings" = "打开设置";
 "recovery.open_folder" = "显示数据库文件";
 

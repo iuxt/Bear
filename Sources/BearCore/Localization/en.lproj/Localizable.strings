@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "Notify on Task Failure";
 "settings.notifications.hint" = "This is a global switch. When disabled, no task notifications will be sent even if individual tasks have notifications enabled.";
 
-/* Backup */
-"settings.backup" = "Backup";
-"settings.backup.section" = "Auto Backup";
-"settings.backup.enable" = "Enable Scheduled Backup";
-"settings.backup.frequency" = "Backup Frequency";
-"settings.backup.frequency.1h" = "Every Hour";
-"settings.backup.frequency.6h" = "Every 6 Hours";
-"settings.backup.frequency.12h" = "Every 12 Hours";
-"settings.backup.frequency.24h" = "Every 24 Hours";
-"settings.backup.max_count" = "Max Backups";
-"settings.backup.directory" = "Backup Directory";
-"settings.backup.choose_directory" = "Choose...";
-"settings.backup.backup_now" = "Backup Now";
-"settings.backup.open_directory" = "Open in Finder";
-"settings.backup.list" = "Backups";
-"settings.backup.no_backups" = "No backups yet";
-"settings.backup.restore" = "Restore";
-"settings.backup.restore_confirm.title" = "Restore from Backup?";
-"settings.backup.restore_confirm.message" = "Running scripts will be stopped, and the current database will be replaced with this backup. Some backups require an app restart.";
-"settings.backup.restore_confirm.cancel" = "Cancel";
-"settings.backup.restore_confirm.confirm" = "Restore";
-"settings.backup.restore_success" = "Restore Successful";
-"settings.backup.restore_success.message" = "Tasks and templates have been restored from the backup.";
-"settings.backup.restore_failed" = "Restore Failed";
-"settings.backup.restore_failed.message" = "Failed to restore from this backup. The backup file may be corrupted.";
-"settings.backup.delete_confirm.title" = "Delete Backup?";
-"settings.backup.delete_confirm.message" = "This backup will be permanently deleted. This action cannot be undone.";
-"settings.backup.success" = "Backup Successful";
-"settings.backup.success.message" = "Database has been backed up successfully.";
-"settings.backup.success.no_change.message" = "No changes since the last backup. Your most recent snapshot is still valid — no new file was written.";
-"settings.backup.last_backup" = "Last Backup";
-"settings.backup.next_backup" = "Next Backup";
-"settings.backup.tasks_count" = "%d tasks";
-"settings.backup.format.legacy" = "Legacy";
-"settings.backup.skipped.title" = "Backup Skipped";
-"settings.backup.restoring" = "Restoring...";
+/* Import & Export */
+"settings.transfer" = "Import & Export";
+"transfer.export" = "Export All Records…";
+"transfer.import" = "Import & Restore…";
+"transfer.export_hint" = "Save all tasks, run history and associated output files in one .bearrecords file.";
+"transfer.import_hint" = "Restore tasks and run history from a .bearrecords file, replacing current records.";
+"transfer.privacy" = "The file is unencrypted. Keep it safe as it may contain scripts, environment variables and sensitive output.";
+"transfer.exported" = "Export Complete";
+"transfer.counts" = "Tasks: %d · Runs: %d";
+"transfer.warning" = "Importing stops running scripts and replaces all tasks and run history. Enabled tasks can run automatically. Only import files you trust.";
+"transfer.confirm" = "Replace all records?";
+"transfer.restore" = "Restore";
+"transfer.restored" = "Restore Successful";
 
 "settings.logs" = "Logs";
 "settings.logs.section" = "Log Management";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "Sunday at midnight";
 "cron.human.monthly_first" = "1st of month at midnight";
 "recovery.title" = "Database Error";
-"recovery.message" = "The database could not be opened. Your data file has been preserved. You can restore from a backup in Settings, or locate the database file manually.";
+"recovery.message" = "The database could not be opened. Your data file has been preserved. Import a .bearrecords file in Settings or locate the database file manually.";
 "recovery.open_settings" = "Open Settings";
 "recovery.open_folder" = "Show Database File";
 

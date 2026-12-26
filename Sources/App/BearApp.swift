@@ -5,6 +5,7 @@ import BearCore
 @main
 struct BearApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @ObservedObject private var transfer = RecordTransfer.shared
     @StateObject private var updates = AppUpdater.shared
     @StateObject private var scheduler = TaskScheduler.shared
     @StateObject private var executor = ScriptExecutor.shared
@@ -23,10 +24,6 @@ struct BearApp: App {
         let scheduler = TaskScheduler.shared
         scheduler.configure(modelContext: container.mainContext)
         scheduler.start()
-
-        let backup = DatabaseBackup.shared
-        backup.configure(storeURL: Self._storeURL, modelContext: container.mainContext)
-        if !Self._needsRecovery { backup.startScheduledBackups() }
 
         LogRetentionManager.shared.start(container: container)
     }
@@ -61,12 +58,7 @@ struct BearApp: App {
             }
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
         } catch {
-            // Do NOT overwrite the store from a backup here. An open failure can be
-            // transient (file lock held by a zombie process, permission flap, etc)
-            // and silently replacing the user's data with a days-old backup is the
-            // exact failure mode this version is shipping to fix. Fall back to an
-            // in-memory store, flag recovery mode, and let the user choose from
-            // Settings → Backup whether to restore.
+            // Preserve the on-disk store. Recovery requires an explicit record import.
             NSLog("⚠️ ModelContainer failed: \(error). Falling back to in-memory; on-disk files left untouched at \(storeURL.path)")
             _needsRecovery = true
             let fallbackConfig = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
@@ -177,6 +169,13 @@ struct BearApp: App {
                 openWindow(id: "editor")
             }
             .keyboardShortcut("n", modifiers: .command)
+
+            Divider()
+
+            Button(L10n.tr("transfer.import"), action: transfer.importRecords)
+                .disabled(transfer.isBusy)
+            Button(L10n.tr("transfer.export"), action: transfer.exportRecords)
+                .disabled(transfer.isBusy)
 
             Divider()
 

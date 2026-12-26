@@ -9,9 +9,6 @@ import BearCore
 struct TaskExporter {
 
     struct ExportedTask: Codable {
-        // Backup-only metadata. A restored service must still own its custom log.
-        var executionCount: Int? = nil
-        var serviceLogOwner: UUID? = nil
         let name: String
         let scriptBody: String
         let scriptFilePath: String?
@@ -42,9 +39,6 @@ struct TaskExporter {
         let strongReminder: Bool?
         let ignoreExitCode: Bool?
         let notifyOnlyWhenOutput: Bool?
-        /// Preserved across backup/restore so the user's original task ordering
-        /// (which @Query sorts by createdAt) survives a restore. Optional for
-        /// compat with backups produced before this field existed.
         let createdAt: Date?
         let isManualOnly: Bool?
         /// Extra fire times — JSON array of "HH:mm" strings. Optional for compat.
@@ -158,11 +152,9 @@ struct TaskExporter {
         return count
     }
 
-    // MARK: - Shared conversion (also used by DatabaseBackup)
+    // MARK: - Task configuration
 
-    /// Snapshot a `ScheduledTask` into a transferable struct. Captures user-authored config
-    /// only — runtime state (`lastRunAt`, `executionCount`, `nextRunAt`) is intentionally
-    /// excluded so restoring a backup leaves scheduling decisions to the live scheduler.
+    /// Task-only imports create independent tasks. RecordArchive owns run history and identity.
     nonisolated static func makeExported(_ task: ScheduledTask) -> ExportedTask {
         ExportedTask(
             name: task.name,
@@ -217,21 +209,6 @@ struct TaskExporter {
             serviceLogMaxSizeMB: task.serviceLogMaxSizeMB,
             serviceLogRotationCount: task.serviceLogRotationCount
         )
-    }
-
-    nonisolated static func makeBackupTask(_ task: ScheduledTask) -> ExportedTask {
-        var item = makeExported(task)
-        if task.endRepeatType == .afterCount { item.executionCount = task.executionCount }
-        if task.isBackgroundService, task.serviceLogPath?.isEmpty == false {
-            item.serviceLogOwner = task.id
-        }
-        return item
-    }
-
-    nonisolated static func restoreTask(from item: ExportedTask) -> ScheduledTask {
-        let task = makeTask(from: item)
-        if task.isBackgroundService, let owner = item.serviceLogOwner { task.id = owner }
-        return task
     }
 
     /// Materialize an `ExportedTask` back into a `ScheduledTask`. The task is NOT inserted
@@ -307,7 +284,6 @@ struct TaskExporter {
             task.createdAt = v
             task.updatedAt = v
         }
-        if task.endRepeatType == .afterCount { task.executionCount = max(0, item.executionCount ?? 0) }
         return task
     }
 }

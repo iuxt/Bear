@@ -331,42 +331,19 @@
 "settings.notifications.on_failure" = "작업 실패 시 알림";
 "settings.notifications.hint" = "전역 스위치입니다. 비활성화하면 개별 작업에서 알림이 활성화되어 있어도 알림이 전송되지 않습니다.";
 
-/* Backup */
-"settings.backup" = "백업";
-"settings.backup.section" = "자동 백업";
-"settings.backup.enable" = "예약 백업 활성화";
-"settings.backup.frequency" = "백업 주기";
-"settings.backup.frequency.1h" = "매시간";
-"settings.backup.frequency.6h" = "6시간마다";
-"settings.backup.frequency.12h" = "12시간마다";
-"settings.backup.frequency.24h" = "24시간마다";
-"settings.backup.max_count" = "최대 백업 수";
-"settings.backup.directory" = "백업 디렉토리";
-"settings.backup.choose_directory" = "선택...";
-"settings.backup.backup_now" = "지금 백업";
-"settings.backup.open_directory" = "Finder에서 열기";
-"settings.backup.list" = "백업 목록";
-"settings.backup.no_backups" = "아직 백업이 없습니다";
-"settings.backup.restore" = "복원";
-"settings.backup.restore_confirm.title" = "백업에서 복원하시겠습니까?";
-"settings.backup.restore_confirm.message" = "실행 중인 스크립트를 중지하고 현재 데이터베이스를 이 백업으로 교체합니다. 일부 백업은 앱을 다시 시작해야 합니다.";
-"settings.backup.restore_confirm.cancel" = "취소";
-"settings.backup.restore_confirm.confirm" = "복원";
-"settings.backup.restore_success" = "복원 성공";
-"settings.backup.restore_success.message" = "데이터베이스가 복원되었습니다. 앱이 재시작됩니다.";
-"settings.backup.restore_failed" = "복원 실패";
-"settings.backup.restore_failed.message" = "이 백업에서 복원하지 못했습니다. 백업 파일이 손상되었을 수 있습니다.";
-"settings.backup.delete_confirm.title" = "백업을 삭제하시겠습니까?";
-"settings.backup.delete_confirm.message" = "이 백업이 영구적으로 삭제됩니다. 이 작업은 되돌릴 수 없습니다.";
-"settings.backup.success" = "백업 성공";
-"settings.backup.success.message" = "데이터베이스가 성공적으로 백업되었습니다.";
-"settings.backup.success.no_change.message" = "마지막 백업 이후 변경 사항이 없습니다. 가장 최근 스냅샷이 여전히 유효하며 새 파일은 생성되지 않았습니다.";
-"settings.backup.last_backup" = "마지막 백업";
-"settings.backup.next_backup" = "다음 백업";
-"settings.backup.tasks_count" = "%d개 작업";
-"settings.backup.format.legacy" = "기존 형식";
-"settings.backup.skipped.title" = "백업 건너뜀";
-"settings.backup.restoring" = "복원 중...";
+/* Import & Export */
+"settings.transfer" = "가져오기 및 내보내기";
+"transfer.export" = "모든 기록 내보내기…";
+"transfer.import" = "가져와서 복원…";
+"transfer.export_hint" = "모든 작업, 실행 기록 및 관련 출력 파일을 하나의 .bearrecords 파일로 저장합니다.";
+"transfer.import_hint" = ".bearrecords 파일에서 작업과 실행 기록을 복원하여 현재 기록을 대체합니다.";
+"transfer.privacy" = "파일은 암호화되지 않습니다. 스크립트, 환경 변수 및 민감한 출력이 포함될 수 있으므로 안전하게 보관하세요.";
+"transfer.exported" = "내보내기 완료";
+"transfer.counts" = "작업 %d개 · 실행 기록 %d개";
+"transfer.warning" = "실행 중인 스크립트가 중지되고 모든 작업과 실행 기록이 대체됩니다. 활성화된 작업이 자동으로 실행될 수 있으므로 신뢰하는 파일만 가져오세요.";
+"transfer.confirm" = "모든 기록을 대체하시겠습니까?";
+"transfer.restore" = "복원";
+"transfer.restored" = "복원 성공";
 
 "settings.logs" = "로그";
 "settings.logs.section" = "로그 관리";
@@ -486,7 +463,7 @@
 "cron.human.weekly_sunday" = "일요일 자정";
 "cron.human.monthly_first" = "매월 1일 자정";
 "recovery.title" = "데이터베이스 오류";
-"recovery.message" = "데이터베이스를 열 수 없습니다. 데이터 파일은 보존되었습니다. 설정에서 백업을 복원하거나 데이터베이스 파일을 직접 찾을 수 있습니다.";
+"recovery.message" = "데이터베이스를 열 수 없습니다. 데이터 파일은 보존되었습니다. 설정에서 .bearrecords 파일을 가져오거나 데이터베이스 파일을 직접 찾으세요.";
 "recovery.open_settings" = "설정 열기";
 "recovery.open_folder" = "데이터베이스 파일 보기";
 
