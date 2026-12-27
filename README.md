@@ -105,6 +105,8 @@ xattr -cr /Applications/Bear.app
 
 If you use 1.0.0, install a release with Sparkle manually once. Bear then checks daily, downloads updates for the installed architecture, and installs them when you quit. Use **Settings → About** to change the interval or turn off automatic downloads. Choose **Bear → Check for Updates** to check immediately.
 
+When an update is available, the update window shows up to 100 commit titles from the GitHub Release. Choose **View All Commits** for the full history or **View Release on GitHub** for installation instructions and any additional notes.
+
 ### Build from Source
 
 ```bash

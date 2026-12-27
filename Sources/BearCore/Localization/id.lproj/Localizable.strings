@@ -368,6 +368,10 @@
 "settings.updates.frequency.1w" = "Setiap Minggu";
 "settings.updates.check_now" = "Periksa Sekarang";
 "settings.updates.new_version" = "Versi baru tersedia: %@";
+"settings.updates.changelog" = "Yang Baru";
+"settings.updates.full_changelog" = "Lihat Semua Commit";
+"settings.updates.release_page" = "Lihat Rilis di GitHub";
+"settings.updates.no_notes" = "Catatan rilis untuk versi ini tidak tersedia.";
 
 "settings.about" = "Tentang";
 "settings.about.section" = "Tentang Bear";

@@ -24,6 +24,36 @@ SDK version (26 or later) to the linker and verify them before signing.
 With some Swift toolchains, a plain `swift build` records 14.0 for both
 values, causing macOS to display the older menu bar window style.
 
+## Release notes
+
+Preview the Markdown for the current checkout before publishing.
+
+```bash
+python3 scripts/release_notes.py "$(./scripts/version.py get)" iuxt/Bear
+python3 -m unittest discover -s scripts -p 'test_release_notes.py' -v
+swift test --filter GitHubReleaseNotesTests
+```
+
+Use a full checkout with tags. The workflow finds the nearest reachable
+`major.minor.patch` tag (also accepting a leading `v`), ignoring the current
+version and prerelease tags. It lists up to 100 non-merge commit subjects
+newest first, skipping version-only titles. The link compares the two tags.
+For a first release, the script reads all history and links to the commits
+at the new tag.
+
+To add a note for a particular release, commit a Markdown file such as
+`docs/releases/1.2.0.md` with the version bump. The first publication includes
+that text and installation instructions. You can also edit the GitHub Release
+directly. Keep both `<!-- bear:changelog:start -->` and
+`<!-- bear:changelog:end -->` intact and put manual edits outside the marked
+section. Reruns replace only the text between those markers.
+
+Bear requests the GitHub Release for the version in the signed Sparkle feed
+when Sparkle presents an update. It displays the marked section with links
+to the full commit history and the release page. Older releases can supply
+unmarked notes or just a GitHub comparison link. Missing notes and API errors
+leave the update controls and links available.
+
 ## DMG layout and checks
 
 The release build produces Apple Silicon, Intel and Universal images. It

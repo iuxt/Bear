@@ -368,6 +368,10 @@
 "settings.updates.frequency.1w" = "Ogni settimana";
 "settings.updates.check_now" = "Controlla ora";
 "settings.updates.new_version" = "Nuova versione disponibile: %@";
+"settings.updates.changelog" = "Novità";
+"settings.updates.full_changelog" = "Vedi tutti i commit";
+"settings.updates.release_page" = "Vedi questa versione su GitHub";
+"settings.updates.no_notes" = "Le note di rilascio per questa versione non sono disponibili.";
 
 "settings.about" = "Informazioni";
 "settings.about.section" = "Informazioni su Bear";

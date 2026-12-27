@@ -128,6 +128,8 @@ def package_app(bundle, binary_dir, version, build_number, sparkle, arch, thin_b
         "LSUIElement": False,
         "CFBundleLocalizations": ["en", "zh-Hans"],
         "SUFeedURL": f"{RELEASES_URL}/latest/download/appcast-{arch}.xml",
+        # Reserve Sparkle's scrolling notes pane while Bear fetches the GitHub release.
+        "SUShowReleaseNotes": True,
         "SUPublicEDKey": SPARKLE_PUBLIC_KEY,
         "SURequireSignedFeed": True,
         "SURequireFeedBundleIdentifier": True,

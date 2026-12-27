@@ -368,6 +368,10 @@
 "settings.updates.frequency.1w" = "Каждую неделю";
 "settings.updates.check_now" = "Проверить сейчас";
 "settings.updates.new_version" = "Доступна новая версия: %@";
+"settings.updates.changelog" = "Что нового";
+"settings.updates.full_changelog" = "Показать все коммиты";
+"settings.updates.release_page" = "Открыть релиз на GitHub";
+"settings.updates.no_notes" = "Примечания к этой версии недоступны.";
 
 "settings.about" = "О программе";
 "settings.about.section" = "О Bear";

@@ -57,10 +57,10 @@ jobs:
       - name: Check project version
         run: ./scripts/version.py check
 
-      - name: Install create-dmg and test Finder layout
+      - name: Install create-dmg and test release scripts
         run: |
           brew install create-dmg || echo "::warning::Homebrew install failed. The build can fall back to hdiutil."
-          python3 -m unittest discover -s scripts -p 'test_dmg.py' -v
+          python3 -m unittest discover -s scripts -v
 
       - name: Select signing mode
         shell: bash
@@ -150,9 +150,14 @@ jobs:
             git tag -a "$version" -m "Release $version"
           fi
           git push origin "$tag_ref"
-          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          notes="$RUNNER_TEMP/release-notes.md"
+          existing="$RUNNER_TEMP/existing-release.json"
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" --json body > "$existing"; then
+            python3 scripts/release_notes.py "$version" "$GITHUB_REPOSITORY" --existing "$existing" > "$notes"
             gh release upload "$version" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$version" --repo "$GITHUB_REPOSITORY" --notes-file "$notes"
           else
+            python3 scripts/release_notes.py "$version" "$GITHUB_REPOSITORY" > "$notes"
             gh release create "$version" "${assets[@]}" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "Bear $version" --generate-notes
+              --verify-tag --title "Bear $version" --notes-file "$notes"
           fi

@@ -368,6 +368,10 @@
 "settings.updates.frequency.1w" = "每周";
 "settings.updates.check_now" = "立即检查";
 "settings.updates.new_version" = "新版本可用: %@";
+"settings.updates.changelog" = "更新日志";
+"settings.updates.full_changelog" = "查看完整提交记录";
+"settings.updates.release_page" = "在 GitHub 查看此版本";
+"settings.updates.no_notes" = "暂时无法获取此版本的更新日志。";
 
 "settings.about" = "关于";
 "settings.about.section" = "关于 Bear";

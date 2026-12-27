@@ -368,6 +368,10 @@
 "settings.updates.frequency.1w" = "매주";
 "settings.updates.check_now" = "지금 확인";
 "settings.updates.new_version" = "새 버전 사용 가능: %@";
+"settings.updates.changelog" = "새로운 기능 및 변경 사항";
+"settings.updates.full_changelog" = "모든 커밋 보기";
+"settings.updates.release_page" = "GitHub에서 이 릴리스 보기";
+"settings.updates.no_notes" = "이 버전의 릴리스 노트를 불러올 수 없습니다.";
 
 "settings.about" = "정보";
 "settings.about.section" = "Bear 정보";
