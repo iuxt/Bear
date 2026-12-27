@@ -6,6 +6,11 @@ on:
       - main
     paths: [VERSION]
   workflow_dispatch:
+    inputs:
+      use_intel_runner:
+        description: Use an Intel runner if macOS arm64 runners are at capacity
+        type: boolean
+        default: false
 
 # The release job creates a tag and uploads assets with `gh`.
 permissions:
@@ -20,7 +25,7 @@ jobs:
   release:
     # Floating controls use the macOS 26 SwiftUI glass APIs. The deployment
     # target remains macOS 14, but compiling that guarded code requires SDK 26.
-    runs-on: macos-26
+    runs-on: ${{ inputs.use_intel_runner && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 60
 
     steps:

@@ -18,6 +18,11 @@ Commit `VERSION` and both files synchronized by the script. A push to `main`
 that changes `VERSION` triggers the macOS release workflow, which creates the
 tag. Re-running the workflow on the tagged commit republishes that release.
 
+If GitHub cannot allocate a macOS arm64 runner, wait for that run to finish
+or cancel it. In **Release on push → Run workflow**, choose the same ref
+and select **Use an Intel runner**. This only changes the build host. Both
+hosts run the full test suite and produce all three DMGs.
+
 Use `./build.sh` for local installs and `./scripts/build.py --macos-release`
 for DMGs. Both pass the macOS 14.0 deployment target and the active macOS
 SDK version (26 or later) to the linker and verify them before signing.
