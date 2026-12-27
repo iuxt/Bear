@@ -112,31 +112,38 @@ struct FileWatcherTests {
     func debounceCoalescesRapidWrites() async throws {
         let url = try makeTempFile()
         let counter = Counter()
-        let watcher = FileWatcher(path: url.path) { counter.bump() }
+        // 仅此测试使用较长窗口，让繁忙的 CI 主机也能产生一组连续事件。
+        let debounce: TimeInterval = 1
+        let watcher = FileWatcher(path: url.path, onChange: { counter.bump() }, debounce: debounce)
         defer { watcher.cancel() }
 
         // 并行测试可能让 Task.sleep 的续体迟迟无法调度，把一组写入拆成两组。
         // 独立线程按 50 ms 间隔写入，主队列和文件监听队列仍可正常处理事件。
-        let elapsed: Duration = try await withCheckedThrowingContinuation { continuation in
+        let longestGap: Duration = try await withCheckedThrowingContinuation { continuation in
             Thread.detachNewThread {
                 continuation.resume(with: Result {
                     let handle = try FileHandle(forWritingTo: url)
                     defer { try? handle.close() }
                     try handle.seekToEnd()
-                    let start = ContinuousClock.now
+                    var lastWrite = ContinuousClock.now
+                    var longest = Duration.zero
                     for i in 0..<5 {
                         if i > 0 { Thread.sleep(forTimeInterval: 0.05) }
                         try handle.write(contentsOf: Data("line \(i)\n".utf8))
+                        let now = ContinuousClock.now
+                        if i > 0 { longest = max(longest, lastWrite.duration(to: now)) }
+                        lastWrite = now
                     }
-                    return start.duration(to: .now)
+                    return longest
                 })
             }
         }
-        try #require(elapsed < .milliseconds(300), "5 次写入应落在同一个 300 ms 防抖窗口内")
+        // 每次事件都会重新计时，只有相邻写入间隔需要小于防抖窗口。
+        try #require(longestGap < .seconds(debounce), "相邻写入间隔超出防抖窗口")
 
         // 回调在主队列执行。先等首次通知，再检查整个防抖窗口内没有重复通知。
         #expect(await waitFor { counter.count > 0 })
-        try await Task.sleep(for: .milliseconds(600))
+        try await Task.sleep(for: .seconds(2 * debounce))
         #expect(counter.count == 1, "5 次密集写入应合并为 1 次回调，实际 \(counter.count) 次")
     }
 
