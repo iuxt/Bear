@@ -113,6 +113,129 @@ struct ScriptExecutorTests {
         #expect(logs.count == 9 && logs.allSatisfy { $0.status == .success })
     }
 
+    @Test("A scheduled burst persists queued runs and cancels one before it can spawn")
+    @MainActor
+    func scheduledBurstPersistsQueuedRuns() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = root.appendingPathComponent("release")
+        let schema = Schema([ScheduledTask.self, ExecutionLog.self])
+        let config = ModelConfiguration(schema: schema, url: root.appendingPathComponent("burst.store"),
+                                        cloudKitDatabase: .none)
+        let container = try ModelContainer(for: schema, configurations: [config])
+        let context = container.mainContext
+        context.autosaveEnabled = false
+        let executor = ScriptExecutor()
+        let scheduler = TaskScheduler(executor: executor, isLaunchAtLoginEnabled: { false })
+        scheduler.configure(modelContext: context)
+        let due = Date().addingTimeInterval(-1)
+        let jobs = (0..<10).map { index in
+            let name = "burst-\(root.lastPathComponent)-\(index)"
+            let script = """
+            echo ran >> \(ScriptExecutor.singleQuoted(root.appendingPathComponent(name).path))
+            while [ ! -f \(ScriptExecutor.singleQuoted(gate.path)) ]; do /bin/sleep 0.05; done
+            echo done-\(name)
+            """
+            let job = ScheduledTask(name: name, scriptBody: script, shell: "/bin/sh",
+                                    scheduledDate: due, repeatType: .never, timeoutSeconds: 20,
+                                    notifyOnSuccess: false, notifyOnFailure: false)
+            job.environmentVariables = ["HOME": root.path]
+            job.nextRunAt = due
+            context.insert(job)
+            return job
+        }
+        try context.save()
+        defer {
+            for path in jobs.flatMap({ $0.executionLogs.compactMap(\.outputFilePath) }) {
+                let file = URL(fileURLWithPath: path)
+                try? LogFileWriter.removeFile(file)
+                LogFileWriter.removeEmptyDirectory(file.deletingLastPathComponent())
+            }
+        }
+
+        @MainActor
+        func waitUntil(_ ready: () throws -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(8)
+            while try !ready() {
+                try #require(ContinuousClock.now < deadline, "Timed out waiting for the scheduled burst")
+                try await Task.sleep(for: .milliseconds(25))
+            }
+        }
+
+        scheduler.start()
+        do {
+            // Neither the order of the due query nor semaphore acquisition is guaranteed.
+            try await waitUntil {
+                guard executor.runningProcesses.count == 8 else { return false }
+                let reader = ModelContext(container)
+                let logs = try reader.fetch(FetchDescriptor<ExecutionLog>())
+                return logs.count == jobs.count && logs.allSatisfy { $0.outputFilePath != nil }
+            }
+            let live = executor.runningProcesses.mapValues(\.processIdentifier)
+            let ids = Set(jobs.map(\.id))
+            try #require(scheduler.runningTaskIDs == ids)
+            try #require(Set(live.values).count == 8)
+            let cancelledID = try #require(ids.subtracting(live.keys).first)
+            var paths = [UUID: String]()
+            let snapshot = ModelContext(container)
+            let scheduled = try snapshot.fetch(FetchDescriptor<ScheduledTask>())
+            try #require(Set(scheduled.map(\.id)) == ids)
+            for job in scheduled {
+                #expect(job.executionCount == 1 && !job.isEnabled && job.nextRunAt == nil)
+                try #require(job.executionLogs.count == 1)
+                let log = try #require(job.executionLogs.first)
+                #expect(log.status == .running && log.triggeredBy == .schedule && log.finishedAt == nil)
+                let path = try #require(log.outputFilePath)
+                #expect(FileManager.default.fileExists(atPath: path))
+                paths[log.id] = path
+                #expect(log.pid == live[job.id])
+                if let pid = live[job.id] {
+                    let start = try #require(log.processStartTime)
+                    #expect(ProcessReconciler.Identity(pid: pid, startTime: start).isCurrent)
+                } else {
+                    #expect(log.processStartTime == nil)
+                }
+            }
+            #expect(Set(paths.values).count == jobs.count)
+
+            // Cancel while all eight slots remain occupied. The other queued run must still start.
+            executor.cancel(taskId: cancelledID)
+            try await waitUntil { !scheduler.runningTaskIDs.contains(cancelledID) }
+            #expect(executor.runningProcesses.mapValues(\.processIdentifier) == live)
+            try Data().write(to: gate)
+            try await waitUntil { scheduler.runningTaskIDs.isEmpty }
+            #expect(executor.runningProcesses.isEmpty)
+
+            let finished = ModelContext(container)
+            let saved = try finished.fetch(FetchDescriptor<ScheduledTask>())
+            #expect(Set(saved.map(\.id)) == ids)
+            #expect(try finished.fetchCount(FetchDescriptor<ExecutionLog>()) == jobs.count)
+            for job in saved {
+                #expect(job.executionCount == 1 && !job.isEnabled && job.nextRunAt == nil)
+                try #require(job.executionLogs.count == 1)
+                let log = try #require(job.executionLogs.first)
+                let path = try #require(paths[log.id])
+                #expect(log.outputFilePath == path && log.finishedAt != nil)
+                let marker = root.appendingPathComponent(job.name)
+                if job.id == cancelledID {
+                    #expect(log.status == .cancelled && log.pid == nil && log.exitCode == nil)
+                    #expect(!FileManager.default.fileExists(atPath: marker.path))
+                } else {
+                    #expect(log.status == .success && log.exitCode == 0 && log.stdout == "done-\(job.name)")
+                    #expect(try String(contentsOf: marker, encoding: .utf8) == "ran\n")
+                    #expect(try String(contentsOfFile: path, encoding: .utf8).contains("done-\(job.name)\n"))
+                }
+            }
+        } catch {
+            scheduler.stop()
+            await executor.suspendAndDrainForRestore()
+            throw error
+        }
+        scheduler.stop()
+        await executor.suspendAndDrainForRestore()
+    }
+
     @Test("User cancellation is recorded separately from timeout")
     @MainActor
     func cancellationStatus() async throws {
@@ -382,6 +505,26 @@ struct ScriptExecutorTests {
         return executor.runningProcesses[taskId]
     }
 
+    @Test("Known shells retain login, Homebrew, and rc setup while custom shells use detection")
+    func shellEnvironmentSetup() {
+        let hasBrew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].contains {
+            FileManager.default.isExecutableFile(atPath: $0)
+        }
+        for name in ["sh", "bash", "zsh"] {
+            let arguments = ScriptExecutor.shellArguments(for: "/bin/" + name, command: "echo ready")
+            #expect(arguments.prefix(2) == ["-l", "-c"])
+            let command = arguments.last ?? ""
+            #expect(command.hasSuffix("echo ready"))
+            #expect(command.contains("brew shellenv " + name + " ") == hasBrew)
+            #expect(command.contains("source ~/." + name + "rc") == (name != "sh"))
+        }
+        let custom = ScriptExecutor.environmentPrelude(for: "/custom/bin/sh")
+        #expect(custom.contains("brew shellenv 2>/dev/null") == hasBrew)
+        let csh = ScriptExecutor.shellArguments(for: "/bin/tcsh", command: "echo ready")
+        #expect(csh.first == "-c")
+        #expect(csh.last?.contains("brew shellenv csh") == hasBrew)
+    }
+
     /// Reproduces the ipcheck output-truncation bug: runs the same ipcheck
     /// script through the exact Process+Pipe+decode+clean pipeline the app
     /// uses, and asserts that the proxycheck section and 综合建议 block — both
@@ -405,24 +548,11 @@ struct ScriptExecutorTests {
         export http_proxy=http://127.0.0.1:7890
         export all_proxy=socks5://127.0.0.1:7891
         """
-        // Exactly matches ScriptExecutor.runProcess assembly
-        let fm = FileManager.default
-        let brewPrefix: String
-        if fm.isExecutableFile(atPath: "/opt/homebrew/bin/brew") {
-            brewPrefix = "eval \"$(/opt/homebrew/bin/brew shellenv 2>/dev/null)\"; "
-        } else if fm.isExecutableFile(atPath: "/usr/local/bin/brew") {
-            brewPrefix = "eval \"$(/usr/local/bin/brew shellenv 2>/dev/null)\"; "
-        } else {
-            brewPrefix = ""
-        }
-        let rcFile = brewPrefix + "[ -f ~/.bashrc ] && source ~/.bashrc 2>/dev/null; "
-        let fullScript = rcFile + preRun + "\n" + scriptBody
-
         let process = Process()
         let stdoutPipe = Pipe()
         let stderrPipe = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
-        process.arguments = ["-l", "-c", fullScript]
+        process.arguments = ScriptExecutor.shellArguments(for: "/bin/bash", command: preRun + "\n" + scriptBody)
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
 

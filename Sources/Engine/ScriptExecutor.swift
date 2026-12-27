@@ -100,7 +100,6 @@ final class ScriptExecutor: ObservableObject {
 
     private var activeLogs: [UUID: ExecutionLog] = [:]
     private var executionOutputs: [UUID: PipeOutputBuffer] = [:]
-    private var executionContexts: [UUID: ModelContext] = [:]
     private var executionControls: [UUID: ExecutionControl] = [:]
     private(set) var isSuspendedForRestore = false
 
@@ -231,10 +230,11 @@ final class ScriptExecutor: ObservableObject {
         }
         // Mark as running so every UI surface (list dot animation, menu bar
         // spinner, detail view stop button) reacts consistently regardless of
-        // which entry point triggered the run. Set is idempotent, so callers
-        // that also insert (TaskScheduler.fireTask) stay correct.
+        // which entry point triggered the run. Avoid publishing a duplicate
+        // change when TaskScheduler.fireTask already reserved the task.
         let coordinator = scheduler ?? TaskScheduler.shared
-        let ownsReservation = coordinator.runningTaskIDs.insert(task.id).inserted
+        let ownsReservation = !coordinator.runningTaskIDs.contains(task.id)
+        if ownsReservation { coordinator.runningTaskIDs.insert(task.id) }
         serviceRestartDates.removeValue(forKey: task.id)
         let executionTaskID = task.id
         let startTime = Date()
@@ -243,17 +243,14 @@ final class ScriptExecutor: ObservableObject {
         // exact same start instant for this launch. This is reset for each
         // supervised service restart because every restart creates a new log.
         log.startedAt = startTime
-        let executionLogID = log.id
         activeLogs[executionTaskID] = log
-        executionContexts[executionLogID] = modelContext
         executionControls[executionTaskID] = ExecutionControl()
         defer {
             activeLogs.removeValue(forKey: executionTaskID)
             executionOutputs.removeValue(forKey: executionTaskID)
-            executionContexts.removeValue(forKey: executionLogID)
             executionControls.removeValue(forKey: executionTaskID)
             runningProcesses.removeValue(forKey: executionTaskID)
-            if ownsReservation { coordinator.executionDidFinish(executionTaskID) }
+            if ownsReservation { coordinator.executionDidFinish(executionTaskID, task: task) }
         }
         modelContext.insert(log)
         // This is a durable execution counter, not a mirror of retained logs.
@@ -269,7 +266,12 @@ final class ScriptExecutor: ObservableObject {
         if triggeredBy == .manual {
             task.lastManualRunAt = startTime
         }
-        do { try modelContext.save() } catch { NSLog("⚠️ ScriptExecutor save failed: \(error)") }
+        // Due tasks arrive in groups. Let the next scheduler save include
+        // their inserts, or commit them with the path below before spawning.
+        let hasHistoryFile = !task.isManualOnly && !task.isBackgroundService
+        if triggeredBy != .schedule || !hasHistoryFile {
+            do { try modelContext.save() } catch { NSLog("⚠️ ScriptExecutor save failed: \(error)") }
+        }
 
         // Capture task properties before going off main actor
         let shell = task.shell
@@ -367,9 +369,20 @@ final class ScriptExecutor: ObservableObject {
             guard enabled else { return nil }
             return LogFileWriter(taskName: taskName, taskId: taskId)
         }.value
-        // File creation yields the main actor. A task may be deleted while its
-        // writer is being opened; do not resurrect it or leave an orphan file.
-        guard task.modelContext != nil else {
+        // File creation yields the main actor. Only attach the path to a
+        // live row, and make its writer available to Clear before yielding.
+        let outputBuffer = PipeOutputBuffer(
+            fileWriter: logFileWriter, batcher: LiveOutputManager.shared.outputBuffer(for: taskId),
+            expectsServiceLog: isBackgroundService && serviceLogEnabled
+        )
+        executionOutputs[taskId] = outputBuffer
+        if hasHistoryFile, let logFileWriter, log.modelContext === modelContext, !log.isDeleted {
+            log.outputFilePath = logFileWriter.fileURL.path
+            // Let the first save include sibling paths from the same burst.
+            if triggeredBy == .schedule && activeLogs.count > 1 { await Task.yield() }
+        }
+        guard task.modelContext === modelContext, !task.isDeleted,
+              log.modelContext === modelContext, !log.isDeleted else {
             logFileWriter?.discardAfterTaskDeletion()
             LiveOutputManager.shared.stopTracking(taskId: taskId)
             let cancelled = ExecutionLog(triggeredBy: triggeredBy)
@@ -377,16 +390,11 @@ final class ScriptExecutor: ObservableObject {
             cancelled.finishedAt = Date()
             return cancelled
         }
-        if !isBackgroundService, !isManualOnly, let logFileWriter {
-            log.outputFilePath = logFileWriter.fileURL.path
+        // Persist the execution count and running row even if opening the
+        // file failed. Attempt the save before queueing the child.
+        if hasHistoryFile && modelContext.hasChanges {
             do { try modelContext.save() } catch { NSLog("⚠️ Log path save failed: \(error)") }
         }
-
-        let outputBuffer = PipeOutputBuffer(
-            fileWriter: logFileWriter, batcher: LiveOutputManager.shared.outputBuffer(for: taskId),
-            expectsServiceLog: isBackgroundService && serviceLogEnabled
-        )
-        executionOutputs[taskId] = outputBuffer
         var result: ProcessResult
         if let preparationError {
             outputBuffer.appendStderr(Data(preparationError.utf8))
@@ -401,7 +409,6 @@ final class ScriptExecutor: ObservableObject {
                 environmentVariables: envVars,
                 timeoutSeconds: timeoutSeconds,
                 taskId: taskId,
-                logId: logId,
                 ignoreExitCode: ignoreExitCode,
                 isBackgroundService: isBackgroundService,
                 outputBuffer: outputBuffer
@@ -418,18 +425,16 @@ final class ScriptExecutor: ObservableObject {
         let endTime = Date()
         let durationMs = Int(endTime.timeIntervalSince(startTime) * 1000)
 
-        // After await, task or log may have been deleted (user deleted task during execution).
-        // Re-fetch from context to check they still exist before writing.
-        let logDescriptor = FetchDescriptor<ExecutionLog>(predicate: #Predicate { $0.id == logId })
-        let taskDescriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate { $0.id == taskId })
-        let fetchedLog = try? modelContext.fetch(logDescriptor).first
-        let fetchedTask = try? modelContext.fetch(taskDescriptor).first
+        // Both objects are retained by this run. Check their attachment
+        // before touching any persisted field, including their UUIDs.
+        let liveLog = log.modelContext === modelContext && !log.isDeleted ? log : nil
+        let liveTask = task.modelContext === modelContext && !task.isDeleted ? task : nil
 
         // Services persist only the running process identity for crash recovery.
         // Their completed output stays in the live buffer, without run history.
         // The original SwiftData object can be invalid after a deletion or
         // context reset. Return a detached result if the live row is gone.
-        let completedLog = (isBackgroundService ? nil : fetchedLog) ?? ExecutionLog(triggeredBy: triggeredBy)
+        let completedLog = (isBackgroundService ? nil : liveLog) ?? ExecutionLog(triggeredBy: triggeredBy)
         completedLog.id = logId
         completedLog.startedAt = startTime
         completedLog.stdout = ExecutionLog.truncateOutput(result.stdout)
@@ -438,26 +443,28 @@ final class ScriptExecutor: ObservableObject {
         completedLog.status = result.status
         completedLog.finishedAt = endTime
         completedLog.durationMs = durationMs
-        do {
-            try TaskLogFiles.materializeHistoryFile(for: completedLog)
-        } catch {
-            NSLog("⚠️ History log file update failed: \(error)")
+        if completedLog.outputFilePath == nil || liveTask?.name != taskName {
+            do {
+                try TaskLogFiles.materializeHistoryFile(for: completedLog)
+            } catch {
+                NSLog("⚠️ History log file update failed: \(error)")
+            }
         }
-        if isBackgroundService, let fetchedLog {
-            modelContext.delete(fetchedLog)
+        if isBackgroundService, let liveLog {
+            modelContext.delete(liveLog)
         }
 
-        if let fetchedTask {
+        if let liveTask {
             if !isBackgroundService {
-                fetchedTask.lastRunAt = endTime
+                liveTask.lastRunAt = endTime
             }
             // Note: lastManualRunAt is set at task START (above) so running
             // scripts surface immediately. No need to update it again here.
-            fetchedTask.updatedAt = endTime
+            liveTask.updatedAt = endTime
         }
 
         do { try modelContext.save() } catch { NSLog("⚠️ ScriptExecutor save failed: \(error)") }
-        LiveOutputManager.shared.stopTracking(taskId: taskId, preservingOutput: isBackgroundService && fetchedTask != nil)
+        LiveOutputManager.shared.stopTracking(taskId: taskId, preservingOutput: isBackgroundService && liveTask != nil)
 
         // Send notification using pre-captured properties (safe even if task was deleted)
         let globalNotificationsEnabled = UserDefaults.standard.object(forKey: "notificationsEnabled") as? Bool ?? true
@@ -818,14 +825,13 @@ final class ScriptExecutor: ObservableObject {
     /// Persist the running process's PID + start-time fingerprint to its
     /// ExecutionLog row. The worker captures the fingerprint off the main
     /// actor, then this method writes through the context that owns the run.
-    private func persistRunningPID(logId: UUID, pid: Int32, startTime: String?) {
-        guard let ctx = executionContexts[logId] else { return }
-        let desc = FetchDescriptor<ExecutionLog>(predicate: #Predicate { $0.id == logId })
-        if let live = try? ctx.fetch(desc).first {
-            live.pid = pid
-            live.processStartTime = startTime
-            try? ctx.save()
-        }
+    private func persistRunningPID(taskId: UUID, pid: Int32, startTime: String?, saveImmediately: Bool) {
+        guard let live = activeLogs[taskId], let ctx = live.modelContext, !live.isDeleted else { return }
+        live.pid = pid
+        live.processStartTime = startTime
+        // An already exited child cannot be adopted. Its metadata is saved
+        // with the terminal state. Save live PIDs before publishing output.
+        if saveImmediately { try? ctx.save() }
     }
 
     // MARK: - Private
@@ -967,16 +973,17 @@ final class ScriptExecutor: ObservableObject {
     /// an inline python3 hit a syntax feature newer than 3.9.
     nonisolated static func environmentPrelude(for shell: String) -> String {
         let fm = FileManager.default
-        let isCShell = ["csh", "tcsh"].contains((shell as NSString).lastPathComponent)
+        let name = (shell as NSString).lastPathComponent
         let brewPrefix: String
-        if fm.isExecutableFile(atPath: "/opt/homebrew/bin/brew") {
-            brewPrefix = isCShell
-                ? "eval `/opt/homebrew/bin/brew shellenv csh`; "
-                : "eval \"$(/opt/homebrew/bin/brew shellenv 2>/dev/null)\"; "
-        } else if fm.isExecutableFile(atPath: "/usr/local/bin/brew") {
-            brewPrefix = isCShell
-                ? "eval `/usr/local/bin/brew shellenv csh`; "
-                : "eval \"$(/usr/local/bin/brew shellenv 2>/dev/null)\"; "
+        if let brew = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: fm.isExecutableFile(atPath:)) {
+            if ["csh", "tcsh"].contains(name) {
+                brewPrefix = "eval `\(brew) shellenv csh`; "
+            } else {
+                // Homebrew otherwise spawns ps to identify its parent shell.
+                // Keep auto-detection for custom shells and wrappers.
+                let argument = ["/bin/sh", "/bin/bash", "/bin/zsh"].contains(shell) ? " " + name : ""
+                brewPrefix = "eval \"$(\(brew) shellenv\(argument) 2>/dev/null)\"; "
+            }
         } else {
             brewPrefix = ""
         }
@@ -1090,7 +1097,6 @@ final class ScriptExecutor: ObservableObject {
         environmentVariables: [String: String]?,
         timeoutSeconds: Int,
         taskId: UUID,
-        logId: UUID,
         ignoreExitCode: Bool = false,
         isBackgroundService: Bool,
         outputBuffer: PipeOutputBuffer
@@ -1106,7 +1112,6 @@ final class ScriptExecutor: ObservableObject {
             environmentVariables: environmentVariables,
             timeoutSeconds: timeoutSeconds,
             taskId: taskId,
-            logId: logId,
             ignoreExitCode: ignoreExitCode,
             isBackgroundService: isBackgroundService,
             outputBuffer: outputBuffer
@@ -1123,7 +1128,6 @@ final class ScriptExecutor: ObservableObject {
         environmentVariables: [String: String]?,
         timeoutSeconds: Int,
         taskId: UUID,
-        logId: UUID,
         ignoreExitCode: Bool = false,
         isBackgroundService: Bool,
         outputBuffer: PipeOutputBuffer
@@ -1182,6 +1186,10 @@ final class ScriptExecutor: ObservableObject {
                     }
                 }
 
+                // Wake the pipe reader promptly when a short child exits. Keep
+                // the deadline for cancellation, timeouts, and inherited pipes.
+                let exited = DispatchSemaphore(value: 0)
+                process.terminationHandler = { _ in exited.signal() }
                 do { try process.run() } catch {
                     let message = "Failed to start process: \(error.localizedDescription)"
                     outputBuffer.appendStderr(Data(message.utf8))
@@ -1210,7 +1218,8 @@ final class ScriptExecutor: ObservableObject {
                     // SwiftData log has been invalidated by a context reset.
                     if self.executionControls[taskId] === control {
                         self.runningProcesses[taskId] = process
-                        self.persistRunningPID(logId: logId, pid: pid, startTime: capturedStart)
+                        self.persistRunningPID(taskId: taskId, pid: pid, startTime: capturedStart,
+                                               saveImmediately: isBackgroundService || process.isRunning)
                         LiveOutputManager.shared.processRegistered(taskId: taskId)
                     }
                 }
@@ -1285,9 +1294,15 @@ final class ScriptExecutor: ObservableObject {
                             break
                         }
                     }
-                    Thread.sleep(forTimeInterval: 0.01)
+                    if running {
+                        _ = exited.wait(timeout: .now() + .milliseconds(10))
+                    } else {
+                        Thread.sleep(forTimeInterval: 0.01)
+                    }
                 }
-                process.waitUntilExit()
+                // Every exit from the loop has already observed !isRunning.
+                // waitUntilExit() would run the worker's run loop again and
+                // keep a scarce execution slot occupied after the child exited.
                 outputBuffer.consumeStdout(nil).forEach(fireDirective)
                 if !canRestart {
                     outputBuffer.appendStderr(Data(("\n" + Self.restartPaused + "\n").utf8))

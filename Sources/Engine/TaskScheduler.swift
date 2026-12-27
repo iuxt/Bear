@@ -100,12 +100,18 @@ final class TaskScheduler: ObservableObject {
 
     /// A due occurrence can be blocked by a manual run, an adopted process
     /// or a scheduled run. Reconsider it even if no future timer was armed.
-    func executionDidFinish(_ id: UUID) {
+    func executionDidFinish(_ id: UUID, task: ScheduledTask? = nil) {
         runningTaskIDs.remove(id)
         guard isRunning, !isPausedForRestore, let modelContext else { return }
-        let descriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate { $0.id == id })
-        if let task = try? modelContext.fetch(descriptor).first,
-           task.isEnabled, let due = task.nextRunAt, due <= Date() {
+        let current: ScheduledTask?
+        if let task, task.modelContext === modelContext, !task.isDeleted {
+            current = task
+        } else {
+            // Adopted runs may only have a task ID.
+            let descriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate { $0.id == id })
+            current = try? modelContext.fetch(descriptor).first
+        }
+        if let current, current.isEnabled, let due = current.nextRunAt, due <= Date() {
             rebuildSchedule()
         }
     }
@@ -355,7 +361,7 @@ final class TaskScheduler: ObservableObject {
 
         Task { @MainActor in
             await executor.execute(task: task, triggeredBy: triggeredBy, modelContext: modelContext)
-            executionDidFinish(taskId)
+            executionDidFinish(taskId, task: task)
         }
     }
 
