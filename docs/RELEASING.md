@@ -24,19 +24,42 @@ SDK version (26 or later) to the linker and verify them before signing.
 With some Swift toolchains, a plain `swift build` records 14.0 for both
 values, causing macOS to display the older menu bar window style.
 
+## DMG layout and checks
+
+The release build produces Apple Silicon, Intel and Universal images. It
+uses `lipo` to combine the two verified executables before signing the
+Universal app. Install Homebrew's `create-dmg` with `brew install create-dmg`
+to use the same packager as CI. If unavailable, `hdiutil` packages the
+same files. Neither path requires Finder, AppleScript or Python packages.
+
+`Resources/dmg.DS_Store` is a single-leaf Finder template for `Bear 0.0.0`.
+The build rewrites the background Alias in the `icvp` binary plist for
+`Bear <version>` and copies `Resources/dmg.svg` to `.background/install.svg`.
+It mounts every final image read-only and verifies the app, Applications
+link, background and Finder records before moving any images to `.release/`.
+
+Run the layout tests and verify a local release with
+
+```bash
+python3 -m unittest discover -s scripts -p 'test_dmg.py' -v
+./scripts/build.py --macos-release --ad-hoc
+(cd .release && shasum -a 256 -c SHA256SUMS)
+```
+
 ## Sparkle updates
 
-Both architectures require the same `SPARKLE_PRIVATE_KEY` Actions secret.
+All three builds use the same `SPARKLE_PRIVATE_KEY` Actions secret.
 Store the contents of the exported Sparkle key file directly, without another
 round of Base64 encoding. Keep the file outside the repository. The matching
 public key is embedded by `scripts/build.py`. Keep the key pair stable across
 releases so earlier installations can verify new updates.
 
 The release job signs the final DMGs and their feeds after any notarization.
-It verifies the signatures and download URLs before publishing the four assets.
-Each app reads `appcast-arm64.xml` or `appcast-x86_64.xml` from the latest
-GitHub Release. Each feed points to its own versioned DMG. Publish all four
-assets together and regenerate the feeds if the DMGs change.
+It verifies signatures, download URLs and SHA256 checksums before publishing.
+Each app reads its matching `appcast-arm64.xml`, `appcast-x86_64.xml` or
+`appcast-universal.xml` from the latest GitHub Release. Publish the three
+DMGs, their feeds and `SHA256SUMS` together. Regenerate the feeds and
+checksums if any DMG changes.
 
 To test the same flow locally, run the following from the repository root.
 
@@ -56,10 +79,10 @@ The release workflow supports two modes:
 - With Apple credentials, releases use a **Developer ID Application**
   certificate and are notarized and stapled by Apple.
 - Without Apple credentials, the workflow falls back to ad-hoc signing and
-  still publishes both DMGs. Gatekeeper may require users to explicitly approve
+  still publishes all three DMGs. Gatekeeper may require users to explicitly approve
   these builds on first launch.
 
-To build both DMGs locally, import the certificate and either store notarization
+To build signed DMGs locally, import the certificate and either store notarization
 credentials in a keychain profile:
 
 ```bash

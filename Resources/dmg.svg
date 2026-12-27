@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="400" viewBox="0 0 660 400">
+  <rect width="660" height="400" fill="#F1F1F5"/>
+  <!-- Outline of ❯ so Finder does not need to resolve a font. -->
+  <path fill="#4E5969" d="M319.5 184h8.6l12.4 16-12.4 16h-8.6l12.4-16z"/>
+</svg>

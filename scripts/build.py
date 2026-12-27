@@ -17,6 +17,11 @@ import time
 from urllib.parse import unquote, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
+if __package__:
+    from .dmg import create_dmg, verify_dmg
+else:
+    from dmg import create_dmg, verify_dmg
+
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_SCRIPT = ROOT / "scripts/version.py"
@@ -27,6 +32,7 @@ INSTALL_ROOT = Path("/Applications")
 BUNDLE_ID = "iuxt.bear"
 RELEASES_URL = "https://github.com/iuxt/Bear/releases"
 ARCHITECTURES = ("arm64", "x86_64")
+RELEASE_TARGETS = (*ARCHITECTURES, "universal")
 SPARKLE_PUBLIC_KEY = "lCmswn3H2zQkr/kzH3ihiN0R6l9xYURgdZ3DB55BJIw="
 MACOS_DEPLOYMENT_TARGET = "14.0"
 MIN_MACOS_SDK = 26
@@ -85,13 +91,20 @@ def package_icon(resources, minimum_version):
         return plistlib.loads(partial.read_bytes())
 
 
-def package_app(bundle, binary_dir, version, build_number, sparkle, arch):
+def package_app(bundle, binary_dir, version, build_number, sparkle, arch, thin_builds=None):
     contents = bundle / "Contents"
     executable = contents / "MacOS/Bear"
     executable.parent.mkdir(parents=True)
     resources = contents / "Resources"
     resources.mkdir()
-    shutil.copy2(binary_dir / "BearApp", executable)
+    if arch == "universal":
+        binaries = [thin_builds[target][0] / "BearApp" for target in ARCHITECTURES]
+        run("lipo", "-create", *binaries, "-output", executable)
+        for binary in (executable, binary_dir / "Sparkle.framework/Sparkle"):
+            if set(output("lipo", "-archs", binary).split()) != set(ARCHITECTURES):
+                raise ValueError(f"Missing Universal architecture in {binary}")
+    else:
+        shutil.copy2(binary_dir / "BearApp", executable)
     shutil.copytree(binary_dir / "Sparkle.framework", contents / "Frameworks/Sparkle.framework",
                     symlinks=True)
     shutil.copy2(sparkle / "LICENSE", resources / "Sparkle-LICENSE.txt")
@@ -142,7 +155,7 @@ def verify_macos_versions(executable, sdk):
     print(f"Verified {executable.name}: macOS {minimum}, SDK {linked_sdk}", flush=True)
 
 
-def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, identity=None, env=None):
+def build_macos_binary(build_dir, arch, env):
     sdk = output("xcrun", "--sdk", "macosx", "--show-sdk-version", env=env)
     if int(sdk.split(".")[0]) < MIN_MACOS_SDK:
         raise ValueError(f"Bear requires macOS SDK {MIN_MACOS_SDK} or newer, found {sdk}")
@@ -162,8 +175,19 @@ def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, iden
     actual_arch = output("lipo", "-archs", binary)
     if actual_arch not in ARCHITECTURES or (arch and actual_arch != arch):
         raise ValueError(f"Unexpected BearApp architecture: {actual_arch}")
-    package_app(bundle, binary_dir, version, build_number,
-                build_dir / "artifacts/sparkle/Sparkle", actual_arch)
+    return actual_arch, binary_dir
+
+
+def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, identity=None, env=None,
+                    thin_builds=None):
+    if arch == "universal":
+        # Reuse this release's verified slices before signing. SwiftPM resources
+        # are shared and Sparkle ships as a Universal framework.
+        binary_dir, sparkle = thin_builds["arm64"]
+    else:
+        arch, binary_dir = build_macos_binary(build_dir, arch, env)
+        sparkle = build_dir / "artifacts/sparkle/Sparkle"
+    package_app(bundle, binary_dir, version, build_number, sparkle, arch, thin_builds)
 
     # Sign nested code inside out, preserving the downloader's sandbox entitlements.
     signing_options = ("--options", "runtime", "--timestamp") if identity else ()
@@ -175,6 +199,7 @@ def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, iden
     for target in (helpers / "Autoupdate", helpers / "Updater.app", framework, bundle):
         run(*sign, target)
     run("codesign", "--verify", "--deep", "--strict", bundle)
+    return binary_dir, sparkle
 
 
 def stop_local_app(destination):
@@ -299,24 +324,32 @@ def macos_release(version, ad_hoc):
 
     with tempfile.TemporaryDirectory(prefix="package-", dir=release_dir) as temporary:
         staging = Path(temporary)
-        for arch in ARCHITECTURES:
+        volume = f"Bear {version}"
+        thin_builds = {}
+        images = []
+        for arch in RELEASE_TARGETS:
             bundle = staging / arch / "Bear.app"
-            build_macos_app(bundle, release_dir / arch / "build", version, build_number, arch=arch, identity=identity)
+            thin_builds[arch] = build_macos_app(
+                bundle, release_dir / arch / "build", version, build_number,
+                arch=arch, identity=identity, thin_builds=thin_builds)
             if identity:
                 archive = staging / f"notarization-{arch}.zip"
                 run("ditto", "-c", "-k", "--keepParent", bundle, archive)
                 notarize(archive, bundle, auth, "--type", "execute", "--verbose=2")
 
-            (bundle.parent / "Applications").symlink_to("/Applications")
             dmg = staging / f"Bear-{version}-{arch}.dmg"
-            run("hdiutil", "create", "-volname", "Bear", "-srcfolder", bundle.parent,
-                "-format", "UDZO", dmg, "-quiet")
+            create_dmg(bundle, dmg, volume)
             if identity:
                 run("codesign", "--force", "--timestamp", "--sign", identity, dmg)
                 notarize(dmg, dmg, auth, "--type", "open", "--context", "context:primary-signature", "--verbose=2")
+            verify_dmg(dmg, volume)
+            images.append(dmg.name)
 
-        for dmg in sorted(staging.glob("*.dmg")):
-            print(dmg.replace(release_dir / dmg.name))
+        # Publish only after all final (including stapled) images have passed.
+        with (staging / "SHA256SUMS").open("wb") as sums:
+            subprocess.run(["shasum", "-a", "256", *images], cwd=staging, stdout=sums, check=True)
+        for name in (*images, "SHA256SUMS"):
+            print((staging / name).replace(release_dir / name))
 
 
 def sparkle_appcasts(version):
@@ -330,7 +363,7 @@ def sparkle_appcasts(version):
     with tempfile.TemporaryDirectory(prefix="sparkle-", dir=release_dir) as temporary:
         staging = Path(temporary)
         # generate_appcast rejects duplicate CFBundleVersions even across feeds.
-        for arch in ARCHITECTURES:
+        for arch in RELEASE_TARGETS:
             folder = staging / arch
             folder.mkdir()
             dmg = folder / f"Bear-{version}-{arch}.dmg"
@@ -351,7 +384,7 @@ def sparkle_appcasts(version):
             verify = [tools / "sign_update", "--verify", "--ed-key-file", "-"]
             subprocess.run([*verify, feed], input=key, check=True)
             subprocess.run([*verify, dmg, enclosure.get(namespace + "edSignature")], input=key, check=True)
-        for arch in ARCHITECTURES:
+        for arch in RELEASE_TARGETS:
             feed = staging / arch / f"appcast-{arch}.xml"
             print(feed.replace(release_dir / feed.name))
 
@@ -407,7 +440,7 @@ def check_website():
 def main():
     parser = argparse.ArgumentParser(description="Build the Bear website image or macOS release artifacts.")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--macos-release", action="store_true", help="build DMGs for both macOS architectures")
+    modes.add_argument("--macos-release", action="store_true", help="build Apple Silicon, Intel and Universal DMGs")
     modes.add_argument("--sparkle-appcasts", action="store_true",
                        help="sign the release DMGs and feeds with a Sparkle key from stdin")
     modes.add_argument("--install-macos", action="store_true", help="build, install, and open Bear on this Mac")

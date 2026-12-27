@@ -88,6 +88,7 @@ Bear 会从日志中移除这行指令。每次运行最多发送 20 条脚本�
 |------|------|
 | `Bear-<version>-arm64.dmg` | Apple Silicon (M1/M2/M3/M4) |
 | `Bear-<version>-x86_64.dmg` | Intel Mac |
+| `Bear-<version>-universal.dmg` | 同时支持 Apple Silicon 和 Intel Mac |
 
 新发布的标签和 DMG 文件名都使用 [`VERSION`](VERSION) 中的 `major.minor.patch` 版本号。
 

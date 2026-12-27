@@ -88,6 +88,7 @@ Choose the matching `.dmg` from [Releases](https://github.com/iuxt/Bear/releases
 |------|-------------|
 | `Bear-<version>-arm64.dmg` | Apple Silicon (M1/M2/M3/M4) |
 | `Bear-<version>-x86_64.dmg` | Intel Mac |
+| `Bear-<version>-universal.dmg` | Apple Silicon and Intel Macs |
 
 New release tags and DMG filenames use the `major.minor.patch` version in
 [`VERSION`](VERSION).

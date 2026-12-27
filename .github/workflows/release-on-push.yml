@@ -57,6 +57,11 @@ jobs:
       - name: Check project version
         run: ./scripts/version.py check
 
+      - name: Install create-dmg and test Finder layout
+        run: |
+          brew install create-dmg || echo "::warning::Homebrew install failed. The build can fall back to hdiutil."
+          python3 -m unittest discover -s scripts -p 'test_dmg.py' -v
+
       - name: Select signing mode
         shell: bash
         env:
@@ -131,8 +136,11 @@ jobs:
           set -euo pipefail
           version="$(./scripts/version.py get)"
           tag_ref="refs/tags/$version"
-          assets=(".release/Bear-$version-arm64.dmg" ".release/Bear-$version-x86_64.dmg"
-                  ".release/appcast-arm64.xml" ".release/appcast-x86_64.xml")
+          (cd .release && shasum -a 256 -c SHA256SUMS)
+          assets=(.release/SHA256SUMS)
+          for arch in arm64 x86_64 universal; do
+            assets+=(".release/Bear-$version-$arch.dmg" ".release/appcast-$arch.xml")
+          done
           if git show-ref --verify --quiet "$tag_ref"; then
             if [[ "$(git rev-list -n 1 "$tag_ref")" != "$(git rev-parse HEAD)" ]]; then
               echo "::error::Tag $version points to another commit. Bump VERSION before publishing."
