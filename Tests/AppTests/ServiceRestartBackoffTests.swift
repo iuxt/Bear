@@ -43,34 +43,43 @@ struct ServiceRestartBackoffTests {
         let task = service(exitCode: exitCode)
         context.insert(task)
 
+        // The executor records completion first, saves the run, then schedules
+        // the restart. Bound that scheduling instant without timing the save.
+        @MainActor
+        func checkDelay(_ delay: TimeInterval, for service: ScheduledTask,
+                        sourceLocation: SourceLocation = #_sourceLocation) throws -> Date {
+            let restart = try #require(executor.serviceRestartDates[service.id], sourceLocation: sourceLocation)
+            let observedAt = Date()
+            #expect(restart >= service.updatedAt.addingTimeInterval(delay), sourceLocation: sourceLocation)
+            #expect(restart <= observedAt.addingTimeInterval(delay), sourceLocation: sourceLocation)
+            return restart
+        }
+
         _ = await executor.execute(task: task, modelContext: context)
-        let firstRestart = try #require(executor.serviceRestartDates[task.id])
-        #expect(abs(firstRestart.timeIntervalSince(task.updatedAt) - 1) < 0.1)
+        let firstRestart = try checkDelay(1, for: task)
         #expect(!TaskScheduler.shared.runningTaskIDs.contains(task.id))
 
         try await waitUntil {
             executor.serviceRestartDates[task.id].map { $0 != firstRestart } == true
         }
-        let secondRestart = try #require(executor.serviceRestartDates[task.id])
-        #expect(abs(secondRestart.timeIntervalSince(task.updatedAt) - 2) < 0.1)
+        let secondRestart = try checkDelay(2, for: task)
+        #expect(task.updatedAt >= firstRestart)
 
         try await waitUntil {
             executor.serviceRestartDates[task.id].map { $0 != secondRestart } == true
         }
-        let thirdRestart = try #require(executor.serviceRestartDates[task.id])
-        #expect(abs(thirdRestart.timeIntervalSince(task.updatedAt) - 4) < 0.1)
+        let thirdRestart = try checkDelay(4, for: task)
+        #expect(task.updatedAt >= secondRestart)
 
         let other = service(exitCode: exitCode)
         context.insert(other)
         _ = await executor.execute(task: other, modelContext: context)
-        let otherRestart = try #require(executor.serviceRestartDates[other.id])
-        #expect(abs(otherRestart.timeIntervalSince(other.updatedAt) - 1) < 0.1)
+        _ = try checkDelay(1, for: other)
         executor.cancel(taskId: other.id)
         #expect(executor.serviceRestartDates[task.id] == thirdRestart)
 
         _ = await executor.execute(task: task, modelContext: context)
-        let manualRestart = try #require(executor.serviceRestartDates[task.id])
-        #expect(abs(manualRestart.timeIntervalSince(task.updatedAt) - 1) < 0.1)
+        _ = try checkDelay(1, for: task)
         executor.cancel(taskId: task.id)
         #expect(executor.serviceRestartDates.isEmpty)
         let updatedAt = task.updatedAt
