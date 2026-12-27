@@ -200,6 +200,25 @@ struct SchedulingReviewTests {
         #expect(hidden.nextRunAt != nil)
     }
 
+    @Test("The timer skips missing, due, disabled and launch-only dates before taking the first future row")
+    func nextTimerDate() throws {
+        let container = try ModelContainer(for: ScheduledTask.self, ExecutionLog.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let scheduler = TaskScheduler(executor: ScriptExecutor(), isLaunchAtLoginEnabled: { false })
+        let now = utc("2026-09-01T10:00:00Z")
+        context.insert(ScheduledTask())
+        for seconds in [120, 0, 10, -1, 60, 20] {
+            let task = ScheduledTask(isEnabled: seconds != 10)
+            task.nextRunAt = now.addingTimeInterval(Double(seconds))
+            task.runOnLaunch = seconds == 20
+            context.insert(task)
+        }
+        try context.save()
+        #expect(try scheduler.nextTimerDate(after: now, in: context) == now.addingTimeInterval(60))
+        #expect(try scheduler.nextTimerDate(after: now.addingTimeInterval(120), in: context) == nil)
+    }
+
     @Test("A paused batch cannot consume pending tasks and a resumed pass honors edits")
     func dispatchBatches() async throws {
         let container = try ModelContainer(for: ScheduledTask.self, ExecutionLog.self,

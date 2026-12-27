@@ -51,13 +51,16 @@ struct StorageRegressionTests {
         let moved = root.appendingPathComponent("moved")
         try fm.moveItem(at: folder, to: moved)
         let done = DispatchSemaphore(value: 0)
-        DispatchQueue.global().async {
+        // Exercise the writer even if parallel SwiftData tests occupy all
+        // the shared workers. Keep the timeout as a guard against spinning.
+        Thread.detachNewThread {
             writer.append(Data("中".utf8))
             done.signal()
         }
         let completed = done.wait(timeout: .now() + 2)
         try fm.moveItem(at: moved, to: folder)
-        #expect(completed == .success)
+        try #require(completed == .success)
+        #expect(writer.writeFailed)
         writer.close()
     }
 

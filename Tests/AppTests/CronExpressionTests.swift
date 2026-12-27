@@ -132,10 +132,12 @@ struct CronExpressionTests {
 
     @Test("Human readable presets")
     func humanReadable() throws {
-        let cron = try CronExpression(parsing: "* * * * *")
-        #expect(cron.humanReadable == "每分钟")
-
-        let hourly = try CronExpression(parsing: "0 * * * *")
-        #expect(hourly.humanReadable == "每小时")
+        for (expression, key) in [("* * * * *", "cron.human.every_minute"),
+                                  ("0 * * * *", "cron.human.every_hour")] {
+            let expected = L10n.tr(key)
+            #expect(!expected.isEmpty && expected != key)
+            let cron = try CronExpression(parsing: expression)
+            #expect(cron.humanReadable == expected)
+        }
     }
 }

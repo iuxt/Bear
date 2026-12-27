@@ -13,10 +13,20 @@ enum MenuBarIcon {
         // The packaged app puts the bundle in Contents/Resources. SwiftPM's
         // generated Bundle.module can trap before the system icon fallback runs.
         let name = "Bear_BearApp"
-        let url = Bundle.main.url(forResource: name, withExtension: "bundle")
-            ?? Bundle(for: BundleLocator.self).url(forResource: name, withExtension: "bundle")
-            ?? Bundle.main.bundleURL.appendingPathComponent("\(name).bundle")
-        return Bundle(url: url)
+        for host in [Bundle.main, Bundle(for: BundleLocator.self)] {
+            if let url = host.url(forResource: name, withExtension: "bundle"),
+               let bundle = Bundle(url: url) {
+                return bundle
+            }
+            // Native SwiftPM places resources beside the .xctest bundle,
+            // whereas the Xcode build system embeds them inside it.
+            let root = host.bundleURL
+            let directory = root.pathExtension == "xctest" ? root.deletingLastPathComponent() : root
+            if let bundle = Bundle(url: directory.appendingPathComponent("\(name).bundle")) {
+                return bundle
+            }
+        }
+        return nil
     }()
 
     private static func load(_ name: String, fallback: String) -> NSImage {

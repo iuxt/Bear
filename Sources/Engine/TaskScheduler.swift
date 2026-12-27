@@ -58,13 +58,15 @@ final class TaskScheduler: ObservableObject {
         // their anchors need repair after an offline time-zone change.
         let now = Date()
         let zone = TimeZone.current.identifier
+        // SwiftData on macOS 26 rejects a forced unwrap even after a nil
+        // check. A missing date must never match a future-date comparison.
         let descriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate {
             ($0.isEnabled && !$0.isManualOnly && $0.nextRunAt == nil)
             || ($0.scheduleAnchorTimeZoneIdentifier ?? "") != ($0.timeZoneIdentifier ?? zone)
-            || (!$0.hasDate && $0.hasTime && $0.scheduledDate != nil && $0.scheduledDate! > now)
+            || (!$0.hasDate && $0.hasTime && ($0.scheduledDate ?? now) > now)
         })
-        if let tasks = try? modelContext.fetch(descriptor) {
-            for task in tasks {
+        do {
+            for task in try fetchSchedule(descriptor, in: modelContext) {
                 let rebased = task.rebaseScheduleIfNeeded()
                 task.alignTimeOnlySchedule(asOf: now)
                 if task.isEnabled && (rebased || task.nextRunAt == nil) {
@@ -73,6 +75,8 @@ final class TaskScheduler: ObservableObject {
                 }
             }
             saveScheduleChanges()
+        } catch {
+            NSLog("⚠️ TaskScheduler startup fetch failed: \(error)")
         }
 
         rebuildSchedule()
@@ -116,6 +120,27 @@ final class TaskScheduler: ObservableObject {
         }
     }
 
+    /// Some OS versions can evaluate a predicate in Swift but cannot
+    /// translate it for the store. Keep scheduling in that case, applying
+    /// the limit only after filtering the sorted candidates.
+    private func fetchSchedule(
+        _ descriptor: FetchDescriptor<ScheduledTask>, in context: ModelContext
+    ) throws -> [ScheduledTask] {
+        do {
+            return try context.fetch(descriptor)
+        } catch let error as SwiftDataError where error == .unsupportedPredicate {
+            guard let predicate = descriptor.predicate else { throw error }
+            NSLog("⚠️ TaskScheduler evaluating unsupported predicate in memory")
+            let candidates = try context.fetch(FetchDescriptor<ScheduledTask>(sortBy: descriptor.sortBy))
+            var matches: [ScheduledTask] = []
+            for task in candidates where try predicate.evaluate(task) {
+                matches.append(task)
+                if matches.count == descriptor.fetchLimit { break }
+            }
+            return matches
+        }
+    }
+
     func rebuildSchedule() {
         masterTimer?.invalidate()
         masterTimer = nil
@@ -130,12 +155,13 @@ final class TaskScheduler: ObservableObject {
 
         let now = Date()
         let launchSweepFinished = hasFiredLaunchTasks
+        let noDueDate = Date.distantFuture
         let due = FetchDescriptor<ScheduledTask>(predicate: #Predicate {
             $0.isEnabled && (launchSweepFinished || !$0.runOnLaunch)
-                && $0.nextRunAt != nil && $0.nextRunAt! <= now
+                && ($0.nextRunAt ?? noDueDate) <= now
         })
         do {
-            dispatchDue(try modelContext.fetch(due)[...], asOf: now)
+            dispatchDue(try fetchSchedule(due, in: modelContext)[...], asOf: now)
         } catch {
             NSLog("⚠️ TaskScheduler fetch failed: \(error)")
         }
@@ -173,19 +199,8 @@ final class TaskScheduler: ObservableObject {
             return
         }
 
-        let launchSweepFinished = hasFiredLaunchTasks
         do {
-            // An overdue occurrence held by a running task is reconsidered on completion.
-            // Ask the store for just the next future row so neither case scans all tasks.
-            var future = FetchDescriptor<ScheduledTask>(
-                predicate: #Predicate {
-                    $0.isEnabled && (launchSweepFinished || !$0.runOnLaunch)
-                        && $0.nextRunAt != nil && $0.nextRunAt! > now
-                },
-                sortBy: [SortDescriptor(\ScheduledTask.nextRunAt)]
-            )
-            future.fetchLimit = 1
-            guard let fireDate = try modelContext.fetch(future).first?.nextRunAt else { return }
+            guard let fireDate = try nextTimerDate(after: now, in: modelContext) else { return }
             masterTimer = Timer.scheduledTimer(
                 withTimeInterval: max(fireDate.timeIntervalSinceNow, 0.1), repeats: false
             ) { [weak self] _ in
@@ -194,6 +209,21 @@ final class TaskScheduler: ObservableObject {
         } catch {
             NSLog("⚠️ TaskScheduler fetch failed: \(error)")
         }
+    }
+
+    /// A running task's overdue occurrence is reconsidered on completion.
+    /// Ask the store for just the next eligible future row.
+    func nextTimerDate(after now: Date, in context: ModelContext) throws -> Date? {
+        let launchSweepFinished = hasFiredLaunchTasks
+        var future = FetchDescriptor<ScheduledTask>(
+            predicate: #Predicate {
+                $0.isEnabled && (launchSweepFinished || !$0.runOnLaunch)
+                    && ($0.nextRunAt ?? now) > now
+            },
+            sortBy: [SortDescriptor(\ScheduledTask.nextRunAt)]
+        )
+        future.fetchLimit = 1
+        return try fetchSchedule(future, in: context).first?.nextRunAt
     }
 
     private func cancelPendingSchedule() {
