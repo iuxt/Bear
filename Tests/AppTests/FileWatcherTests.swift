@@ -115,14 +115,24 @@ struct FileWatcherTests {
         let watcher = FileWatcher(path: url.path) { counter.bump() }
         defer { watcher.cancel() }
 
-        // 5 次写入，间隔 50ms —— 都落在防抖窗口内
-        for i in 0..<5 {
-            let handle = try FileHandle(forWritingTo: url)
-            handle.seekToEndOfFile()
-            handle.write(Data("line \(i)\n".utf8))
-            try handle.close()
-            try await Task.sleep(nanoseconds: 50_000_000)
+        // 并行测试可能让 Task.sleep 的续体迟迟无法调度，把一组写入拆成两组。
+        // 独立线程按 50 ms 间隔写入，主队列和文件监听队列仍可正常处理事件。
+        let elapsed: Duration = try await withCheckedThrowingContinuation { continuation in
+            Thread.detachNewThread {
+                continuation.resume(with: Result {
+                    let handle = try FileHandle(forWritingTo: url)
+                    defer { try? handle.close() }
+                    try handle.seekToEnd()
+                    let start = ContinuousClock.now
+                    for i in 0..<5 {
+                        if i > 0 { Thread.sleep(forTimeInterval: 0.05) }
+                        try handle.write(contentsOf: Data("line \(i)\n".utf8))
+                    }
+                    return start.duration(to: .now)
+                })
+            }
         }
+        try #require(elapsed < .milliseconds(300), "5 次写入应落在同一个 300 ms 防抖窗口内")
 
         // 回调在主队列执行。先等首次通知，再检查整个防抖窗口内没有重复通知。
         #expect(await waitFor { counter.count > 0 })
