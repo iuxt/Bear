@@ -42,6 +42,27 @@ struct TaskLogFileTests {
         #expect(try ModelContext(container).fetch(FetchDescriptor<ExecutionLog>()).isEmpty)
     }
 
+    @Test("Backfill visits every missing path when earlier batches leave the predicate")
+    func batchedBackfill() async throws {
+        let container = try memoryContainer()
+        let context = container.mainContext
+        let task = makeTask(script: "")
+        context.insert(task)
+        defer { removeFiles(for: task) }
+        for i in 0..<129 {
+            let log = ExecutionLog(task: task)
+            log.status = .success
+            log.stdout = "row-\(i)"
+            context.insert(log)
+        }
+        try context.save()
+        await TaskLogFiles.backfillHistory(in: container, repairExistingPaths: false)
+        let rows = try ModelContext(container).fetch(FetchDescriptor<ExecutionLog>())
+        let paths = Set(rows.compactMap(\.outputFilePath))
+        #expect(paths.count == 129)
+        #expect(paths.allSatisfy { FileManager.default.fileExists(atPath: $0) })
+    }
+
     @Test("A stopped background service can clear its retained live buffer and file")
     func clearStoppedService() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

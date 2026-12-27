@@ -4,11 +4,9 @@ import BearCore
 
 /// Shared delete path for execution logs removed from the log lists.
 ///
-/// Deleting selected history rows also resets the task's visible run history:
-/// `executionCount` is resynced to the surviving rows and the schedule is
-/// recalculated. Clear Logs and automatic retention use separate paths and
-/// leaves the durable counter alone, so routine housekeeping cannot re-arm an
-/// `afterCount` task.
+/// Deleting selected history rows returns only those executions to the task's
+/// run budget. Clear Logs and retention may already have removed other rows
+/// while preserving the durable execution count.
 enum LogDeletion {
     /// The row to select once `doomed` is removed from `visible`.
     ///
@@ -34,46 +32,43 @@ enum LogDeletion {
         return visible[..<firstIndex].last(where: { !removed.contains($0) })
     }
 
-    /// Deletes `logs`, then repairs the affected tasks' counters and schedule.
+    /// Deletes `logs` and updates the associated counters in one transaction.
     ///
     /// Skips models already detached from a context so a stale selection
     /// can't trap. No-ops on an empty (or fully stale) input.
     @MainActor
     static func delete(_ logs: [ExecutionLog], in context: ModelContext) {
-        let live = logs.filter { $0.modelContext === context && !$0.isDeleted && $0.status != .running }
+        guard !RecordTransfer.shared.isRestoring else { return }
+        var seen = Set<PersistentIdentifier>()
+        let live = logs.filter {
+            $0.modelContext === context && !$0.isDeleted && $0.status != .running
+                && seen.insert($0.persistentModelID).inserted
+        }
         guard !live.isEmpty else { return }
 
         let fileURLs = live.compactMap { $0.outputFilePath }.map { URL(fileURLWithPath: $0) }
-        // Capture owners before deleting — `log.task` is nil afterwards.
-        var affected: [ScheduledTask] = []
-        for log in live {
-            if let task = log.task, !affected.contains(where: { $0.id == task.id }) {
-                affected.append(task)
-            }
-            context.delete(log)
-        }
-
-        // Save first so the to-many relationship reflects the deletions before
-        // deriving the user-requested reset count from the surviving history.
         do {
-            try context.save()
+            try context.transaction {
+                var removed: [ScheduledTask: Int] = [:]
+                for log in live {
+                    if let task = log.task, !task.isBackgroundService {
+                        removed[task, default: 0] += 1
+                    }
+                    context.delete(log)
+                }
+                for (task, count) in removed {
+                    task.executionCount = max(0, task.executionCount - count)
+                    if task.isEnabled && task.nextRunAt == nil {
+                        task.nextRunAt = TaskScheduler.shared.computeNextRunDate(for: task)
+                    }
+                }
+            }
         } catch {
             NSLog("⚠️ delete logs save failed: \(error)")
             return
         }
 
         for url in fileURLs { try? LogFileWriter.removeFile(url) }
-
-        for task in affected where task.modelContext != nil {
-            task.executionCount = task.executionLogs.filter { $0.modelContext != nil }.count
-            task.nextRunAt = TaskScheduler.shared.computeNextRunDate(for: task)
-        }
-
-        do {
-            try context.save()
-        } catch {
-            NSLog("⚠️ delete logs post-save failed: \(error)")
-        }
 
         TaskScheduler.shared.rebuildSchedule()
     }

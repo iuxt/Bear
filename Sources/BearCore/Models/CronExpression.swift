@@ -184,6 +184,17 @@ public struct CronExpression: Sendable {
     /// `calendar` controls the time zone the cron fields are interpreted in;
     /// defaults to the system calendar (issue #41).
     public func nextFireDate(after date: Date = Date(), calendar: Calendar = Calendar.current) -> Date? {
+        // A restricted weekday can still match via cron's OR rule. Only
+        // reject impossible month/day pairs when the day of month is required.
+        if dayOfWeekUsesWildcard, month != .any, dayOfMonth != .any,
+           calendar.identifier == .gregorian || calendar.identifier == .iso8601 {
+            let longestMonths = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+            let possible = (1...12).contains { mo in
+                matches(field: month, value: mo, minimum: 1)
+                    && (1...longestMonths[mo - 1]).contains { matches(field: dayOfMonth, value: $0, minimum: 1) }
+            }
+            guard possible else { return nil }
+        }
         // Keep the instant's occurrence of a repeated DST minute. Rebuilding
         // civil components can select the first occurrence and move backwards.
         guard let currentMinute = calendar.dateInterval(of: .minute, for: date) else { return nil }
@@ -206,42 +217,50 @@ public struct CronExpression: Sendable {
         // Include the next leap day even across a non-leap century.
         guard let limit = calendar.date(byAdding: .year, value: 8, to: date) else { return nil }
 
-        // Rejecting a syntactically valid but impossible expression (for example
-        // February 31) used to scan every minute for four years: ~2.1 million
-        // Calendar operations on the main actor. Walk civil days first, and only
-        // inspect minutes on a day whose month/day fields can actually match.
-        // This bounds the impossible-date path to ~2,922 cheap iterations while
-        // preserving Calendar's DST handling inside candidate days.
+        // Walk civil days first so rare expressions don't require a scan of
+        // every minute in the eight-year search window.
         var day = calendar.startOfDay(for: firstCandidate)
         while day <= limit {
             let dayComps = calendar.dateComponents([.day, .month, .weekday], from: day)
             guard let d = dayComps.day, let mo = dayComps.month,
-                  let wd = dayComps.weekday else { return nil }
+                  let wd = dayComps.weekday,
+                  let nextDay = calendar.dateInterval(of: .day, for: day)?.end,
+                  nextDay > day else { return nil }
 
             if dayLevelMatches(d: d, mo: mo, cronWeekday: wd - 1) {
-                var candidate = max(firstCandidate, day)
-                while calendar.isDate(candidate, inSameDayAs: day), candidate <= limit {
-                    let time = calendar.dateComponents([.minute, .hour], from: candidate)
-                    guard let m = time.minute, let h = time.hour else { return nil }
-                    if matches(field: hour, value: h), matches(field: minute, value: m) {
-                        guard let secondsField = seconds else {
-                            return candidate
-                        }
-                        if let s = (0..<60).first(where: { matches(field: secondsField, value: $0) }) {
-                            return candidate.addingTimeInterval(TimeInterval(s))
+                let start = max(firstCandidate, day)
+                let second = seconds.flatMap { field in
+                    (0..<60).first { matches(field: field, value: $0) }
+                } ?? 0
+                if nextDay.timeIntervalSince(day) == 86_400 {
+                    // On a normal day skip whole hours and construct only the
+                    // first matching instant. No per-minute Calendar calls.
+                    let first = Int(start.timeIntervalSince(day) / 60)
+                    for h in (first / 60)..<24 where matches(field: hour, value: h) {
+                        let minimum = h == first / 60 ? first % 60 : 0
+                        if let m = (minimum..<60).first(where: { matches(field: minute, value: $0) }) {
+                            let fire = day.addingTimeInterval(TimeInterval(h * 3600 + m * 60 + second))
+                            return fire <= limit ? fire : nil
                         }
                     }
-                    guard let next = calendar.date(byAdding: .minute, value: 1, to: candidate) else {
-                        return nil
+                } else {
+                    // Preserve both occurrences of repeated minutes and skip
+                    // nonexistent ones, including half-hour clock changes.
+                    var candidate = start
+                    while candidate < nextDay, candidate <= limit {
+                        let time = calendar.dateComponents([.minute, .hour], from: candidate)
+                        guard let m = time.minute, let h = time.hour else { return nil }
+                        if matches(field: hour, value: h), matches(field: minute, value: m) {
+                            let fire = candidate.addingTimeInterval(TimeInterval(second))
+                            return fire <= limit ? fire : nil
+                        }
+                        candidate = candidate.addingTimeInterval(60)
                     }
-                    candidate = next
                 }
             }
 
             // A midnight DST gap can make this day start at 01:00. Advance to
             // the next day's boundary so its first hour is still searched.
-            guard let nextDay = calendar.dateInterval(of: .day, for: day)?.end,
-                  nextDay > day else { return nil }
             day = nextDay
         }
 

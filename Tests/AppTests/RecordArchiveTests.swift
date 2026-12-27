@@ -160,6 +160,54 @@ struct RecordArchiveTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["archive.bearrecords", "old.log"])
     }
 
+    @Test("Read-back failures retain live outputs but never install or retain a rejected staging store",
+          arguments: [false, true])
+    func failedVerification(_ staged: Bool) throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = ModelContext(try memoryStore())
+        let file = root.appendingPathComponent("source.log")
+        let bytes = Data("archived output".utf8)
+        try bytes.write(to: file)
+        let log = ExecutionLog()
+        log.status = .success
+        log.outputFilePath = file.path
+        source.insert(log)
+        try source.save()
+        let url = root.appendingPathComponent("archive.bearrecords")
+        try RecordArchive.write(from: source, to: url)
+        let archive = try RecordArchive(reading: url)
+        let container = try memoryStore()
+        var installed = false
+        let install: (() throws -> Void)? = staged ? { installed = true } : nil
+        do {
+            try archive.replaceRecords(in: ModelContext(container), logRoot: root, commit: { replacement in
+                try replacement.save()
+                let other = ModelContext(container)
+                other.insert(ExecutionLog())
+                try other.save()
+            }, installStagedStore: install)
+            Issue.record("An extra row must fail verification")
+        } catch let error as RecordArchive.CommittedRestoreError {
+            #expect(!staged)
+            #expect((error.underlying as? CocoaError)?.code == .fileWriteUnknown)
+        } catch let error as CocoaError {
+            #expect(staged)
+            #expect(error.code == .fileWriteUnknown)
+        }
+        #expect(!installed)
+        let check = ModelContext(container)
+        let rows = try check.fetch(FetchDescriptor<ExecutionLog>())
+        let path = try #require(rows.first { $0.id == log.id }?.outputFilePath)
+        let restored = URL(fileURLWithPath: path)
+        if staged {
+            #expect(!FileManager.default.fileExists(atPath: restored.deletingLastPathComponent().path))
+        } else {
+            #expect(try Data(contentsOf: restored) == bytes)
+        }
+        #expect(try Data(contentsOf: file) == bytes)
+    }
+
     @Test("Recovery mode persists tasks and history")
     func recovery() throws {
         let root = try directory()

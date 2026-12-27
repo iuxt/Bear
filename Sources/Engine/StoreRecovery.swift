@@ -13,12 +13,11 @@ enum StoreRecovery {
             let configuration = ModelConfiguration(schema: schema, url: source)
             let container = try ModelContainer(for: schema, configurations: [configuration])
             let context = ModelContext(container)
-            try archive.replaceRecords(in: context, logRoot: logRoot) { context in
-                try context.save()
+            try archive.replaceRecords(in: context, logRoot: logRoot, installStagedStore: {
                 let ready = staging.appendingPathComponent("ready.store")
                 try snapshot(from: source, to: ready)
                 try install(ready, at: storeURL, staging: staging)
-            }
+            })
         }
     }
 

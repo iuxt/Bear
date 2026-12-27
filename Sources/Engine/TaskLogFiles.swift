@@ -15,25 +15,40 @@ enum TaskLogFiles {
                 && (repairExistingPaths || $0.outputFilePath == nil)
                 && $0.task?.isManualOnly == false && $0.task?.isBackgroundService == false
         })
-        guard let root = LogFileWriter.logsDirectory(), let logs = try? context.fetch(descriptor) else { return }
-        var directories: [String: URL] = [:]
-        for (index, log) in logs.enumerated() {
-            if Task.isCancelled || RecordTransfer.shared.isRestoring { return }
-            do {
-                if log.modelContext != nil, let name = log.task?.name {
-                    let directory = directories[name] ?? root.appendingPathComponent(LogFileWriter.slug(for: name), isDirectory: true)
-                    directories[name] = directory
-                    try materializeHistoryFile(for: log, in: directory, root: root)
+        // Snapshot only identities. A live, offset-based fetch would skip
+        // rows as we fill in missing paths. Re-fetch each batch so a clear or
+        // deletion between yields cannot revive output from an older snapshot.
+        guard let root = LogFileWriter.logsDirectory() else { return }
+        do {
+            let ids = try context.fetchIdentifiers(descriptor)
+            var directories: [String: URL] = [:]
+            for start in stride(from: 0, to: ids.count, by: 128) {
+                guard !Task.isCancelled, !RecordTransfer.shared.isRestoring else { return }
+                let batch = Array(ids[start..<min(start + 128, ids.count)])
+                let request = FetchDescriptor<ExecutionLog>(predicate: #Predicate {
+                    batch.contains($0.persistentModelID)
+                })
+                for (index, log) in try context.fetch(request).enumerated() {
+                    guard !Task.isCancelled, !RecordTransfer.shared.isRestoring else { return }
+                    if log.modelContext != nil, !log.isDeleted, let name = log.task?.name {
+                        let directory = directories[name] ?? root.appendingPathComponent(LogFileWriter.slug(for: name), isDirectory: true)
+                        directories[name] = directory
+                        do {
+                            try materializeHistoryFile(for: log, in: directory, root: root)
+                        } catch {
+                            NSLog("⚠️ History log file export failed: \(error)")
+                        }
+                    }
+                    if (index + 1).isMultiple(of: 32) {
+                        saveChanges(in: context)
+                        await Task.yield()
+                    }
                 }
-            } catch {
-                NSLog("⚠️ History log file export failed: \(error)")
-            }
-            if (index + 1).isMultiple(of: 32) {
                 saveChanges(in: context)
-                await Task.yield()
             }
+        } catch {
+            NSLog("⚠️ History log lookup failed: \(error)")
         }
-        saveChanges(in: context)
     }
 
     @MainActor

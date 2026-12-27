@@ -74,6 +74,7 @@ struct BearApp: App {
         // Main window
         Window(L10n.tr("app.name"), id: "main") {
             MainWindowView(showingCrontabImport: $showingCrontabImport)
+                .disabled(transfer.isRestoring)
                 .localized()
                 .onAppear {
                     NSApp.setActivationPolicy(.regular)
@@ -104,6 +105,7 @@ struct BearApp: App {
         // Menu bar
         MenuBarExtra(isInserted: $showMenuBarIcon) {
             MenuBarView()
+                .disabled(transfer.isRestoring)
                 .modelContainer(sharedModelContainer)
                 .localized()
         } label: {
@@ -125,6 +127,7 @@ struct BearApp: App {
         // Editor window
         Window(EditorState.shared.taskToEdit != nil ? L10n.tr("editor.title.edit") : L10n.tr("editor.title.new"), id: "editor") {
             TaskEditorView()
+                .disabled(transfer.isRestoring)
         }
         .modelContainer(sharedModelContainer)
         .defaultSize(width: 720, height: 560)
@@ -142,6 +145,7 @@ struct BearApp: App {
         // Logs window
         Window(L10n.tr("log.title"), id: "logs") {
             LogListView()
+                .disabled(transfer.isRestoring)
                 .localized()
         }
         .modelContainer(sharedModelContainer)
@@ -169,6 +173,7 @@ struct BearApp: App {
                 openWindow(id: "editor")
             }
             .keyboardShortcut("n", modifiers: .command)
+            .disabled(transfer.isRestoring)
 
             Divider()
 
@@ -182,6 +187,7 @@ struct BearApp: App {
             Button(L10n.tr("command.import_crontab")) {
                 showingCrontabImport = true
             }
+            .disabled(Self._needsRecovery || transfer.isBusy || transfer.isRestoring)
         }
 
         CommandMenu(L10n.tr("command.task_menu")) {
@@ -189,12 +195,12 @@ struct BearApp: App {
                 runSelectedTask()
             }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(taskSelection.selectedTask == nil || selectedTaskCanStop)
+            .disabled(transfer.isRestoring || taskSelection.selectedTask == nil || selectedTaskCanStop)
 
             Button(L10n.tr("command.stop_task")) {
                 stopSelectedTask()
             }
-            .disabled(taskSelection.selectedTask == nil || !selectedTaskCanStop)
+            .disabled(transfer.isRestoring || taskSelection.selectedTask == nil || !selectedTaskCanStop)
 
             Divider()
 
@@ -202,12 +208,12 @@ struct BearApp: App {
                 guard let task = taskSelection.selectedTask else { return }
                 toggleTaskEnabled(task, context: sharedModelContainer.mainContext)
             }
-            .disabled(taskSelection.selectedTask == nil)
+            .disabled(transfer.isRestoring || taskSelection.selectedTask == nil)
 
             Button(L10n.tr("command.delete_task")) {
                 deleteSelectedTask()
             }
-            .disabled(taskSelection.selectedTask == nil)
+            .disabled(transfer.isRestoring || taskSelection.selectedTask == nil)
         }
 
         CommandGroup(after: .toolbar) {
@@ -269,25 +275,8 @@ struct BearApp: App {
         deleteButton.hasDestructiveAction = true
         guard alert.runModal() == .alertSecondButtonReturn else { return }
 
-        let name = task.name
-        let id = task.id
-        let logPath = task.serviceLogPath
-        let rotations = task.serviceLogRotationCount
-        let executionFilePaths = task.executionLogs.compactMap(\.outputFilePath)
-        ScriptExecutor.shared.cancel(taskId: id)
-        taskSelection.selectedTask = nil
-        let context = sharedModelContainer.mainContext
-        context.delete(task)
         do {
-            try context.save()
-            LogFileWriter.deleteFile(
-                for: name,
-                taskId: id,
-                path: logPath,
-                rotationCount: rotations,
-                executionFilePaths: executionFilePaths
-            )
-            scheduler.rebuildSchedule()
+            try TaskDeletion.delete(task, in: sharedModelContainer.mainContext)
         } catch {
             presentErrorAlert(
                 titleKey: "error.delete_failed.title",
@@ -299,7 +288,7 @@ struct BearApp: App {
 
     private func seedDefaultTask(context: ModelContext) {
         let key = "hasSeededDefaultTask"
-        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        guard !transfer.isRestoring, !UserDefaults.standard.bool(forKey: key) else { return }
 
         let descriptor = FetchDescriptor<ScheduledTask>()
         let count = (try? context.fetchCount(descriptor)) ?? 0

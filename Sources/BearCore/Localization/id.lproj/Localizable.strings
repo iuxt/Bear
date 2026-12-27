@@ -506,9 +506,14 @@
 
 "crontab.read_failed" = "Tidak dapat membaca crontab. Periksa izin dan buka kembali jendela ini.";
 "crontab.comment.failed" = "Tugas telah diimpor, tetapi crontab tidak dapat diperbarui. Periksa entri untuk menghindari eksekusi ganda.";
-"service.log.invalid" = "Pilih file log biasa atau masukkan jalur file baru.";
+"service.log.invalid" = "Masukkan jalur file baru atau pilih log yang dibuat oleh layanan ini.";
 "editor.deleted" = "Tugas ini telah dihapus. Simpan draf sebagai tugas baru?";
 "editor.save_new" = "Simpan sebagai tugas baru";
 "task.detail.log_directory" = "Folder log";
 "clear_logs.failed.title" = "Tidak dapat mengosongkan log";
 "clear_logs.failed.message" = "Tidak dapat mengosongkan file log: %@";
+"crontab.import.skipped" = "Baris crontab yang tidak didukung (%@) dilewati dan tidak diubah.";
+"schedule.one_shot_invalid" = "Pilih waktu mendatang atau aktifkan eksekusi saat aplikasi dibuka.";
+"settings.logs.retention.hint" = "Masukkan 0 untuk menyimpan log tanpa batas waktu. Gunakan bilangan bulat nonnegatif.";
+"transfer.committed_warning" = "Catatan telah diganti. Periksa tugas yang dipulihkan dan jadwalnya.";
+"crontab.import.reboot" = "Dijalankan setiap kali Bear dibuka. Entri @reboot asli tetap aktif.";

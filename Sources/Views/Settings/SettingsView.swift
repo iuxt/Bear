@@ -223,10 +223,13 @@ struct SettingsView: View {
 
     private var logsTab: some View {
         Form {
-            Section(L10n.tr("settings.logs.section")) {
+            Section {
                 LabeledContent(L10n.tr("settings.logs.retention")) {
                     HStack(spacing: 6) {
-                        TextField("", value: $logRetentionDays, format: .number)
+                        TextField("", value: Binding(
+                            get: { max(0, logRetentionDays) },
+                            set: { if $0 >= 0 { logRetentionDays = $0 } }
+                        ), format: .number)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 60)
                             .multilineTextAlignment(.trailing)
@@ -240,13 +243,17 @@ struct SettingsView: View {
                         showCleanupConfirm = true
                     }
                     .pointerCursor()
-                    .disabled(isCleaningLogs)
+                    .disabled(isCleaningLogs || transfer.isRestoring || logRetentionDays <= 0)
 
                     if isCleaningLogs {
                         ProgressView()
                             .controlSize(.small)
                     }
                 }
+            } header: {
+                Text(L10n.tr("settings.logs.section"))
+            } footer: {
+                Text(L10n.tr("settings.logs.retention.hint"))
             }
 
             Section {
@@ -289,8 +296,8 @@ struct SettingsView: View {
     }
 
     private func runLogCleanup() {
-        let days = max(logRetentionDays, 0)
-        let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
+        guard !RecordTransfer.shared.isRestoring,
+              let cutoff = LogRetentionManager.cutoff(for: logRetentionDays) else { return }
         let container = BearApp._sharedModelContainer
 
         isCleaningLogs = true

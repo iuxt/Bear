@@ -9,8 +9,37 @@ import UniformTypeIdentifiers
 final class RecordTransfer: ObservableObject {
     static let shared = RecordTransfer()
     @Published private(set) var isBusy = false
-    private(set) var isRestoring = false
+    @Published private(set) var isRestoring = false
     private let archiveType = UTType(filenameExtension: RecordArchive.fileExtension) ?? .data
+
+    /// Both the import sheet and its delayed confirmation can outlive a restore.
+    func canImportCrontab(in context: ModelContext) -> Bool {
+        let stores = context.container.configurations
+        return !isBusy && !isRestoring && !BearApp._needsRecovery && !stores.isEmpty
+            && stores.allSatisfy { !$0.isStoredInMemoryOnly && $0.allowsSave }
+    }
+
+    /// Re-read the saved jobs from the persistent store before disabling the
+    /// originals. Refuse the whole operation if even one job changed or vanished.
+    func commentImportedCrontab(
+        _ entries: [CrontabImporter.CrontabEntry], taskIDs: [UUID], in context: ModelContext,
+        write: @MainActor ([CrontabImporter.CrontabEntry]) async -> Bool = {
+            await CrontabImporter.commentOutEntries($0)
+        }
+    ) async -> Bool {
+        guard canImportCrontab(in: context), !entries.isEmpty,
+              entries.count == taskIDs.count, Set(taskIDs).count == taskIDs.count else { return false }
+        let persisted = ModelContext(context.container)
+        let request = FetchDescriptor<ScheduledTask>(predicate: #Predicate { taskIDs.contains($0.id) })
+        guard let tasks = try? persisted.fetch(request), tasks.count == entries.count else { return false }
+        let grouped = Dictionary(grouping: tasks, by: \.id)
+        for (entry, id) in zip(entries, taskIDs) {
+            guard let task = grouped[id]?.first, entry.canReplaceOriginal(with: task) else { return false }
+        }
+        isBusy = true
+        defer { isBusy = false }
+        return await write(entries)
+    }
 
     func exportRecords() {
         guard !isBusy else { return }
@@ -64,13 +93,15 @@ final class RecordTransfer: ObservableObject {
             let summary = url.lastPathComponent + "\n" + counts
             guard confirmImport(summary) else { return }
             do {
-                try await restore(archive)
+                try await withRestoreLock { try await restore(archive) }
                 if BearApp._needsRecovery {
                     restart()
                 } else {
                     await TaskLogFiles.backfillHistory(in: BearApp._sharedModelContainer)
                     report("transfer.restored", summary)
                 }
+            } catch let error as RecordArchive.CommittedRestoreError {
+                report("transfer.committed_warning", error.underlying.localizedDescription)
             } catch {
                 report("error.import_failed.title", error.localizedDescription)
             }
@@ -88,19 +119,26 @@ final class RecordTransfer: ObservableObject {
         return !BearApp._needsRecovery || AppDelegate.confirmTerminationOfRunningScripts()
     }
 
+    /// Keep the write gate closed across suspension points, including the
+    /// executor drain and schedule rebuild. Commit paths also check this flag.
+    func withRestoreLock(_ operation: @MainActor () async throws -> Void) async throws {
+        guard !isRestoring else { throw CocoaError(.userCancelled) }
+        isRestoring = true
+        defer { isRestoring = false }
+        try await operation()
+    }
+
     private func restore(_ archive: RecordArchive) async throws {
         let container = BearApp._sharedModelContainer
         let context = container.mainContext
         try context.save()
 
-        isRestoring = true
         let scheduler = TaskScheduler.shared
         let executor = ScriptExecutor.shared
         scheduler.pauseForRestore()
         await executor.suspendAndDrainForRestore()
         var restarting = false
         defer {
-            isRestoring = false
             if !restarting {
                 executor.resumeAfterRestore()
                 scheduler.resumeAfterRestore()
@@ -118,19 +156,41 @@ final class RecordTransfer: ObservableObject {
             return
         }
 
-        try await Task.detached(priority: .userInitiated) {
-            try archive.replaceRecords(in: ModelContext(container))
-        }.value
-        TaskSelectionState.shared.selectedTask = nil
-        let now = Date()
-        for task in try context.fetch(FetchDescriptor<ScheduledTask>()) {
-            _ = task.rebaseScheduleIfNeeded()
-            task.alignTimeOnlySchedule(asOf: now)
-            if task.isEnabled {
-                task.nextRunAt = scheduler.computeNextRunDate(for: task, after: now)
-            }
+        try await replaceAndRefresh(in: context) {
+            try await Task.detached(priority: .userInitiated) {
+                try archive.replaceRecords(in: ModelContext(container))
+            }.value
         }
-        try context.save()
+    }
+
+    /// Once the store has changed, even a failed read-back must invalidate
+    /// references and rebuild pending dates before the scheduler resumes.
+    func replaceAndRefresh(in context: ModelContext, output: LiveOutputManager = .shared,
+                           replace: @MainActor () async throws -> Void) async throws {
+        var warning: RecordArchive.CommittedRestoreError?
+        do {
+            try await replace()
+        } catch let failure as RecordArchive.CommittedRestoreError {
+            warning = failure
+        }
+        output.resetAfterRestore()
+        TaskSelectionState.shared.selectedTask = nil
+        EditorState.shared.lastSavedTask = nil
+        EditorState.shared.taskToEdit = nil
+        let now = Date()
+        do {
+            for task in try context.fetch(FetchDescriptor<ScheduledTask>()) {
+                _ = task.rebaseScheduleIfNeeded()
+                task.alignTimeOnlySchedule(asOf: now)
+                if task.isEnabled {
+                    task.nextRunAt = TaskScheduler.shared.computeNextRunDate(for: task, after: now)
+                }
+            }
+            try context.save()
+        } catch {
+            throw RecordArchive.CommittedRestoreError(underlying: error)
+        }
+        if let warning { throw warning }
     }
 
     private func report(_ title: String, _ message: String) {

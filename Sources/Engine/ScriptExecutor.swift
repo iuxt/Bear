@@ -39,6 +39,34 @@ func decodeProcessOutput(_ data: Data) -> String {
     return decoder.decode(data) + decoder.finish()
 }
 
+/// Bounded tail for one output stream. Foundation's Data.removeFirst advances
+/// startIndex but can retain the discarded prefix for the lifetime of a run.
+/// Copy at most once per full window of discarded bytes to release that storage.
+struct ProcessOutputTail {
+    let maximumBytes: Int
+    private(set) var data = Data()
+
+    mutating func append(_ incoming: Data) {
+        guard !incoming.isEmpty, maximumBytes > 0 else { return }
+        if incoming.count >= maximumBytes {
+            data = incoming.subdata(in: (incoming.endIndex - maximumBytes)..<incoming.endIndex)
+        } else {
+            data.append(incoming)
+            guard data.count > maximumBytes else { return }
+            data.removeFirst(data.count - maximumBytes)
+        }
+        // The retained suffix may start partway through a UTF-8 scalar.
+        while let first = data.first, first & 0xc0 == 0x80 { data.removeFirst() }
+        if data.startIndex >= maximumBytes {
+            data = data.subdata(in: data.indices)
+        }
+    }
+
+    mutating func clear() {
+        data = Data()
+    }
+}
+
 /// Executes shell scripts using Process (NSTask) with async output capture.
 @MainActor
 final class ScriptExecutor: ObservableObject {
@@ -67,7 +95,8 @@ final class ScriptExecutor: ObservableObject {
 
     private var adoptedContexts: [UUID: ModelContext] = [:]
     private var adoptedStopTasks: [UUID: Task<Void, Never>] = [:]
-    private var adoptedStopGroups: [UUID: ProcessReconciler.GroupIdentity] = [:]
+    private var adoptedGroups: [UUID: ProcessReconciler.GroupIdentity] = [:]
+    nonisolated private static let restartPaused = "[Bear] Cannot confirm the service group has stopped. Automatic restart is paused. Run the service in the foreground."
 
     private var activeLogs: [UUID: ExecutionLog] = [:]
     private var executionOutputs: [UUID: PipeOutputBuffer] = [:]
@@ -99,7 +128,8 @@ final class ScriptExecutor: ObservableObject {
 
         for log in logs {
             defer {
-                if log.task?.isBackgroundService == true, log.status != .running {
+                if let service = log.task, service.isBackgroundService, log.status != .running {
+                    if let pid = log.pid { pauseIfGroupRemains(taskId: service.id, pid: pid) }
                     context.delete(log)
                 }
             }
@@ -152,6 +182,9 @@ final class ScriptExecutor: ObservableObject {
                 log.processStartTime = fingerprint
                 adoptedProcesses[taskID] = ProcessReconciler.Identity(pid: pid, startTime: fingerprint)
                 adoptedContexts[taskID] = context
+                if log.task?.isBackgroundService == true {
+                    adoptedGroups[taskID] = adoptedProcesses[taskID]?.captureGroup()
+                }
                 if (log.stdout ?? "").isEmpty == false {
                     log.stdout = (log.stdout ?? "") +
                         "\n\n[Bear] App was restarted while this script kept running. Output capture is paused — Stop will still work."
@@ -251,7 +284,7 @@ final class ScriptExecutor: ObservableObject {
         let isManualOnly = task.isManualOnly
         let serviceLogEnabled = task.serviceLogEnabled
         let serviceLogPath = task.serviceLogPath
-        let serviceLogMaxBytes = Int64(max(1, task.serviceLogMaxSizeMB)) * 1_048_576
+        let serviceLogMaxBytes = min(Int64.max / 1_048_576, Int64(max(1, task.serviceLogMaxSizeMB))) * 1_048_576
         let serviceLogRotationCount = max(0, task.serviceLogRotationCount)
         let notifyOnSuccess = task.notifyOnSuccess
         let notifyOnFailure = task.notifyOnFailure
@@ -337,8 +370,7 @@ final class ScriptExecutor: ObservableObject {
         // File creation yields the main actor. A task may be deleted while its
         // writer is being opened; do not resurrect it or leave an orphan file.
         guard task.modelContext != nil else {
-            logFileWriter?.close()
-            if !isBackgroundService, let url = logFileWriter?.fileURL { try? LogFileWriter.removeFile(url) }
+            logFileWriter?.discardAfterTaskDeletion()
             LiveOutputManager.shared.stopTracking(taskId: taskId)
             let cancelled = ExecutionLog(triggeredBy: triggeredBy)
             cancelled.status = .cancelled
@@ -350,12 +382,17 @@ final class ScriptExecutor: ObservableObject {
             do { try modelContext.save() } catch { NSLog("⚠️ Log path save failed: \(error)") }
         }
 
+        let outputBuffer = PipeOutputBuffer(
+            fileWriter: logFileWriter, batcher: LiveOutputManager.shared.outputBuffer(for: taskId),
+            expectsServiceLog: isBackgroundService && serviceLogEnabled
+        )
+        executionOutputs[taskId] = outputBuffer
         var result: ProcessResult
         if let preparationError {
-            LiveOutputManager.shared.appendStderr(taskId: taskId, data: Data(preparationError.utf8))
-            logFileWriter?.append(Data(preparationError.utf8), stream: .stderr)
+            outputBuffer.appendStderr(Data(preparationError.utf8))
             logFileWriter?.close()
-            result = ProcessResult(stdout: "", stderr: preparationError, exitCode: nil, status: .failure)
+            result = ProcessResult(stdout: "", stderr: decodeProcessOutput(outputBuffer.read().stderr),
+                                   exitCode: nil, status: .failure)
         } else {
             result = await runProcess(
                 shell: effectiveShell,
@@ -366,15 +403,16 @@ final class ScriptExecutor: ObservableObject {
                 taskId: taskId,
                 logId: logId,
                 ignoreExitCode: ignoreExitCode,
-                logFileWriter: logFileWriter,
-                captureLimitBytes: ExecutionLog.maxOutputSize
+                isBackgroundService: isBackgroundService,
+                outputBuffer: outputBuffer
             )
         }
 
         // A Clear may arrive after the worker captured its final result but
         // before this continuation resumes. Do not restore pre-clear output.
         if let output = executionOutputs[taskId], result.outputGeneration != output.generation {
-            result = ProcessResult(stdout: "", stderr: "", exitCode: result.exitCode, status: result.status)
+            result = ProcessResult(stdout: "", stderr: "", exitCode: result.exitCode,
+                                   status: result.status, canRestart: result.canRestart)
         }
 
         let endTime = Date()
@@ -389,21 +427,21 @@ final class ScriptExecutor: ObservableObject {
 
         // Services persist only the running process identity for crash recovery.
         // Their completed output stays in the live buffer, without run history.
-        let completedLog = isBackgroundService ? ExecutionLog(triggeredBy: triggeredBy) : fetchedLog
-        if let completedLog {
-            completedLog.id = logId
-            completedLog.startedAt = startTime
-            completedLog.stdout = ExecutionLog.truncateOutput(result.stdout)
-            completedLog.stderr = ExecutionLog.truncateOutput(result.stderr)
-            completedLog.exitCode = result.exitCode
-            completedLog.status = result.status
-            completedLog.finishedAt = endTime
-            completedLog.durationMs = durationMs
-            do {
-                try TaskLogFiles.materializeHistoryFile(for: completedLog)
-            } catch {
-                NSLog("⚠️ History log file update failed: \(error)")
-            }
+        // The original SwiftData object can be invalid after a deletion or
+        // context reset. Return a detached result if the live row is gone.
+        let completedLog = (isBackgroundService ? nil : fetchedLog) ?? ExecutionLog(triggeredBy: triggeredBy)
+        completedLog.id = logId
+        completedLog.startedAt = startTime
+        completedLog.stdout = ExecutionLog.truncateOutput(result.stdout)
+        completedLog.stderr = ExecutionLog.truncateOutput(result.stderr)
+        completedLog.exitCode = result.exitCode
+        completedLog.status = result.status
+        completedLog.finishedAt = endTime
+        completedLog.durationMs = durationMs
+        do {
+            try TaskLogFiles.materializeHistoryFile(for: completedLog)
+        } catch {
+            NSLog("⚠️ History log file update failed: \(error)")
         }
         if isBackgroundService, let fetchedLog {
             modelContext.delete(fetchedLog)
@@ -481,12 +519,12 @@ final class ScriptExecutor: ObservableObject {
             )
         }
 
-        if isBackgroundService {
+        if isBackgroundService && result.canRestart {
             scheduleServiceRestartIfNeeded(taskId: taskId, lastStatus: result.status,
                                           runDuration: endTime.timeIntervalSince(startTime), context: modelContext)
         }
 
-        return completedLog ?? log
+        return completedLog
     }
 
     /// Remove completed scheduled-run files and history, preserving the durable
@@ -494,6 +532,7 @@ final class ScriptExecutor: ObservableObject {
     /// Active runs and streaming tasks truncate in place so writing continues.
     /// The active sink also drops pending UI batches before clearing its file.
     func clearLogs(for task: ScheduledTask, in context: ModelContext) throws {
+        guard !RecordTransfer.shared.isRestoring else { return }
         let isScheduled = !task.isManualOnly && !task.isBackgroundService
         let activeOutput = executionOutputs[task.id]
         let activeURL = activeOutput?.fileWriter?.fileURL
@@ -604,69 +643,91 @@ final class ScriptExecutor: ObservableObject {
         executionControls[taskId]?.requestStop(.cancelled)
 
         if let identity = adoptedProcesses[taskId] {
-            guard adoptedStopTasks[taskId] == nil else { return }
-            let group = identity.captureGroup()
-            adoptedStopGroups[taskId] = group
-            group?.signal(SIGTERM)
-            adoptedStopTasks[taskId] = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(3))
-                guard !Task.isCancelled, self.adoptedProcesses[taskId] == identity else { return }
-                group?.signal(SIGKILL)
-                if let context = self.adoptedContexts.removeValue(forKey: taskId) {
-                    self.finalizeAdoptedLog(taskId: taskId,
-                        reason: "[Bear] Adopted process \(identity.pid) was stopped by user.", in: context)
-                    try? context.save()
-                }
-                self.adoptedProcesses.removeValue(forKey: taskId)
-                self.adoptedStopTasks.removeValue(forKey: taskId)
-                self.adoptedStopGroups.removeValue(forKey: taskId)
-                (self.scheduler ?? TaskScheduler.shared).executionDidFinish(taskId)
-            }
+            stopAdoptedGroup(taskId: taskId, identity: identity, restartAfterExit: false)
         }
     }
 
-    /// Adopted runs have no waiting worker. Polling supplies their completion
-    /// path, including supervision; explicit Stop retains ownership until KILL.
+    private func stopAdoptedGroup(taskId: UUID, identity: ProcessReconciler.Identity, restartAfterExit: Bool) {
+        guard adoptedStopTasks[taskId] == nil else { return }
+        let group = identity.captureGroup() ?? adoptedGroups[taskId]
+        adoptedGroups[taskId] = group
+        group?.signal(SIGTERM)
+        adoptedStopTasks[taskId] = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, self.adoptedProcesses[taskId] == identity else { return }
+            if group?.signal(SIGKILL) == true && restartAfterExit {
+                // Allow the kernel to reap the last member before evaluating
+                // the restart policy. Never wait indefinitely on a stale PGID.
+                for _ in 0..<25 {
+                    guard ProcessReconciler.groupMayBeAlive(identity.pid) else { break }
+                    try? await Task.sleep(for: .milliseconds(20))
+                    guard !Task.isCancelled, self.adoptedProcesses[taskId] == identity else { return }
+                }
+            }
+            self.adoptedStopTasks.removeValue(forKey: taskId)
+            self.finishAdoption(taskId: taskId, identity: identity, restartAfterExit: restartAfterExit)
+            (self.scheduler ?? TaskScheduler.shared).executionDidFinish(taskId)
+        }
+    }
+
+    /// Adopted runs have no waiting worker. Hold their reservation while
+    /// cleaning up any group members we can still positively identify.
     func pollAdoptedProcesses(in context: ModelContext) -> Set<UUID> {
         var exited: Set<UUID> = []
-        let snapshot = adoptedProcesses
-        for (taskId, identity) in snapshot {
+        for (taskId, identity) in adoptedProcesses {
             guard adoptedStopTasks[taskId] == nil, identity.status == .gone else { continue }
-            adoptedProcesses.removeValue(forKey: taskId)
-            let owningContext = adoptedContexts.removeValue(forKey: taskId) ?? context
-            let startedAt = activeLogs[taskId]?.startedAt
-                ?? (try? owningContext.fetch(FetchDescriptor<ExecutionLog>(
-                    predicate: #Predicate { $0.task?.id == taskId && $0.statusRaw == "running" }
-                )).first?.startedAt)
+            if adoptedGroups[taskId]?.signal(0) == true {
+                stopAdoptedGroup(taskId: taskId, identity: identity, restartAfterExit: true)
+                continue
+            }
+            finishAdoption(taskId: taskId, identity: identity, restartAfterExit: true, fallback: context)
             (scheduler ?? TaskScheduler.shared).runningTaskIDs.remove(taskId)
-            finalizeAdoptedLog(taskId: taskId,
-                reason: "[Bear] Adopted process \(identity.pid) exited externally.", in: owningContext)
-            do { try owningContext.save() }
-            catch { NSLog("⚠️ Adopted process finalization failed: \(error)") }
-            // No waitpid relationship survives app restart, so the exit code
-            // is unknown. Treat it as an abnormal exit for onFailure/always.
-            scheduleServiceRestartIfNeeded(taskId: taskId, lastStatus: .cancelled,
-                                          runDuration: startedAt.map { Date().timeIntervalSince($0) } ?? 0,
-                                          context: owningContext)
             exited.insert(taskId)
         }
         return exited
     }
 
+    private func finishAdoption(taskId: UUID, identity: ProcessReconciler.Identity,
+                                restartAfterExit: Bool, fallback: ModelContext? = nil) {
+        adoptedProcesses.removeValue(forKey: taskId)
+        adoptedGroups.removeValue(forKey: taskId)
+        guard let context = adoptedContexts.removeValue(forKey: taskId) ?? fallback else { return }
+        let reason = restartAfterExit ? "exited externally" : "was stopped by user"
+        let serviceStart = finalizeAdoptedLog(taskId: taskId,
+            reason: "[Bear] Adopted process \(identity.pid) \(reason).", in: context)
+        do { try context.save() }
+        catch { NSLog("⚠️ Adopted process finalization failed: \(error)") }
+        guard restartAfterExit, let serviceStart else { return }
+        pauseIfGroupRemains(taskId: taskId, pid: identity.pid)
+        // No waitpid relationship survives app restart. An unknown exit
+        // counts as abnormal for onFailure/always.
+        scheduleServiceRestartIfNeeded(taskId: taskId, lastStatus: .cancelled,
+                                      runDuration: Date().timeIntervalSince(serviceStart), context: context)
+    }
+
+    private func pauseIfGroupRemains(taskId: UUID, pid: Int32) {
+        guard ProcessReconciler.groupMayBeAlive(pid), stoppedServiceIDs.insert(taskId).inserted else { return }
+        let output = LiveOutputManager.shared
+        output.startTracking(taskId: taskId)
+        output.appendStderr(taskId: taskId, data: Data(Self.restartPaused.utf8))
+        output.stopTracking(taskId: taskId, preservingOutput: true)
+    }
+
     /// Walk the most-recent `.running` log for `taskId` to a `.cancelled`
     /// terminal state. Used after we signal an adopted process — we don't
     /// have a `Process.waitUntilExit` to flush the log row for us.
-    private func finalizeAdoptedLog(taskId: UUID, reason: String, in ctx: ModelContext) {
+    private func finalizeAdoptedLog(taskId: UUID, reason: String, in ctx: ModelContext) -> Date? {
         let runningRaw = ExecutionStatus.running.rawValue
         var descriptor = FetchDescriptor<ExecutionLog>(
             predicate: #Predicate { $0.statusRaw == runningRaw && $0.task?.id == taskId },
             sortBy: [SortDescriptor(\ExecutionLog.startedAt, order: .reverse)]
         )
         descriptor.fetchLimit = 1
-        guard let log = try? ctx.fetch(descriptor).first else { return }
+        guard let log = try? ctx.fetch(descriptor).first else { return nil }
         if log.task?.isBackgroundService == true {
+            let start = log.startedAt
             ctx.delete(log)
-            return
+            return start
         }
         let now = Date()
         log.status = .cancelled
@@ -677,6 +738,7 @@ final class ScriptExecutor: ObservableObject {
         if (log.stderr ?? "").isEmpty {
             log.stderr = reason
         }
+        return nil
     }
 
     /// Quiesce execution before replacing the store's task records. Keep the
@@ -721,11 +783,11 @@ final class ScriptExecutor: ObservableObject {
         let processSnapshot = Array(runningProcesses.values)
         // Reuse an in-flight Stop's group proof if its leader already exited.
         let adoptedSnapshot = adoptedProcesses.compactMap { taskId, identity in
-            adoptedStopGroups[taskId] ?? identity.captureGroup()
+            identity.captureGroup() ?? adoptedGroups[taskId]
         }
         for stopTask in adoptedStopTasks.values { stopTask.cancel() }
         adoptedStopTasks.removeAll()
-        adoptedStopGroups.removeAll()
+        adoptedGroups.removeAll()
         adoptedContexts.removeAll()
         runningProcesses.removeAll()
         adoptedProcesses.removeAll()
@@ -768,21 +830,23 @@ final class ScriptExecutor: ObservableObject {
 
     // MARK: - Private
 
-    /// Thread-safe buffer for collecting pipe output from readabilityHandler closures.
+    /// Serialize the pipe reader with user-initiated Clear.
     private final class PipeOutputBuffer: @unchecked Sendable {
         private let lock = NSLock()
-        private let _stdout = MutableDataBox()
-        private let _stderr = MutableDataBox()
-        private let maximumBytes: Int?
+        private var stdout = ProcessOutputTail(maximumBytes: ExecutionLog.maxOutputSize)
+        private var stderr = ProcessOutputTail(maximumBytes: ExecutionLog.maxOutputSize)
         let fileWriter: LogFileWriter?
         private let batcher: IOBatcher?
+        private let expectsServiceLog: Bool
+        private var reportedLogFailure = false
         private var scanner = NotificationDirectiveScanner()
         private var outputGeneration = 0
 
-        init(maximumBytes: Int?, fileWriter: LogFileWriter?, batcher: IOBatcher?) {
-            self.maximumBytes = maximumBytes
+        init(fileWriter: LogFileWriter?, batcher: IOBatcher?, expectsServiceLog: Bool) {
             self.fileWriter = fileWriter
             self.batcher = batcher
+            self.expectsServiceLog = expectsServiceLog
+            reportLogFailureIfNeeded()
         }
 
         var generation: Int {
@@ -793,46 +857,49 @@ final class ScriptExecutor: ObservableObject {
         func clear() throws {
             lock.lock(); defer { lock.unlock() }
             try fileWriter?.clear(includingArchives: true)
-            _stdout.data.removeAll(keepingCapacity: true)
-            _stderr.data.removeAll(keepingCapacity: true)
+            stdout.clear()
+            stderr.clear()
             scanner = NotificationDirectiveScanner()
             batcher?.clear()
+            reportedLogFailure = false
             outputGeneration += 1
         }
 
         func consumeStdout(_ input: Data?) -> [NotificationDirective] {
             lock.lock(); defer { lock.unlock() }
             let (data, directives) = input.map(scanner.feed) ?? scanner.flush()
-            append(data, to: _stdout)
+            stdout.append(data)
             fileWriter?.append(data)
             batcher?.appendStdout(data)
+            reportLogFailureIfNeeded()
             return directives
         }
 
         func appendStderr(_ data: Data) {
-            lock.lock()
-            append(data, to: _stderr)
+            lock.lock(); defer { lock.unlock() }
+            stderr.append(data)
             fileWriter?.append(data, stream: .stderr)
             batcher?.appendStderr(data)
-            lock.unlock()
+            reportLogFailureIfNeeded()
         }
 
-        private func append(_ incoming: Data, to box: MutableDataBox) {
-            box.data.append(incoming)
-            if let maximumBytes, box.data.count > maximumBytes {
-                box.data.removeFirst(box.data.count - maximumBytes)
-            }
+        // A file error should stay visible even if the service keeps running.
+        // Write directly to the remaining sinks to avoid retrying a broken file.
+        private func reportLogFailureIfNeeded() {
+            guard expectsServiceLog, !reportedLogFailure, fileWriter?.writeFailed ?? true else { return }
+            reportedLogFailure = true
+            let warning = fileWriter == nil
+                ? "[Bear] Cannot open the service log. Choose a new file path or check folder permissions."
+                : "[Bear] Writing to the service log failed. Check disk space and file permissions."
+            let data = Data(("\n" + warning + "\n").utf8)
+            stderr.append(data)
+            batcher?.appendStderr(data)
         }
 
         func read() -> (stdout: Data, stderr: Data, generation: Int) {
-            lock.lock()
-            let result = (_stdout.data, _stderr.data, outputGeneration)
-            lock.unlock()
-            return result
-        }
-
-        private final class MutableDataBox: @unchecked Sendable {
-            var data = Data()
+            lock.lock(); defer { lock.unlock() }
+            reportLogFailureIfNeeded()
+            return (stdout.data, stderr.data, outputGeneration)
         }
     }
 
@@ -1013,6 +1080,7 @@ final class ScriptExecutor: ObservableObject {
         let exitCode: Int?
         let status: ExecutionStatus
         var outputGeneration: Int = 0
+        var canRestart = true
     }
 
     private func runProcess(
@@ -1024,8 +1092,8 @@ final class ScriptExecutor: ObservableObject {
         taskId: UUID,
         logId: UUID,
         ignoreExitCode: Bool = false,
-        logFileWriter: LogFileWriter? = nil,
-        captureLimitBytes: Int? = nil
+        isBackgroundService: Bool,
+        outputBuffer: PipeOutputBuffer
     ) async -> ProcessResult {
         // Use login shell (-l) for .zprofile, then source .zshrc/.bashrc
         // for user environment variables without full interactive mode
@@ -1040,8 +1108,8 @@ final class ScriptExecutor: ObservableObject {
             taskId: taskId,
             logId: logId,
             ignoreExitCode: ignoreExitCode,
-            logFileWriter: logFileWriter,
-            captureLimitBytes: captureLimitBytes
+            isBackgroundService: isBackgroundService,
+            outputBuffer: outputBuffer
         )
     }
 
@@ -1057,17 +1125,13 @@ final class ScriptExecutor: ObservableObject {
         taskId: UUID,
         logId: UUID,
         ignoreExitCode: Bool = false,
-        logFileWriter: LogFileWriter? = nil,
-        captureLimitBytes: Int? = nil
+        isBackgroundService: Bool,
+        outputBuffer: PipeOutputBuffer
     ) async -> ProcessResult {
         let isUnlimited = timeoutSeconds <= 0
         let control = executionControls[taskId] ?? ExecutionControl()
         let semaphore = executionSemaphore
-        let outputBuffer = PipeOutputBuffer(
-            maximumBytes: captureLimitBytes ?? ExecutionLog.maxOutputSize,
-            fileWriter: logFileWriter, batcher: LiveOutputManager.shared.outputBuffer(for: taskId)
-        )
-        executionOutputs[taskId] = outputBuffer
+        let logFileWriter = outputBuffer.fileWriter
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 defer { logFileWriter?.close() }
@@ -1124,28 +1188,37 @@ final class ScriptExecutor: ObservableObject {
                     logFileWriter?.close()
                     let snapshot = outputBuffer.read()
                     let result = ProcessResult(
-                        stdout: "", stderr: message, exitCode: nil,
+                        stdout: "", stderr: decodeProcessOutput(snapshot.stderr), exitCode: nil,
                         status: control.stopReason ?? .failure, outputGeneration: snapshot.generation
                     )
                     continuation.resume(returning: result)
                     return
                 }
-                // Foundation creates the child in its own group on macOS.
-                // Only signal a group whose ID belongs to this execution.
+                // Foundation creates a new process group on macOS. A short
+                // launcher can be reaped before getpgid. Its surviving group
+                // still reserves the PID until the last member exits.
                 let pid = process.processIdentifier
-                let ownsGroup = getpgid(pid) == pid
+                let pgid = getpgid(pid)
+                let leaderAlreadyGone = pgid == -1 && errno == ESRCH
+                let ownsGroup = pgid == pid || (isBackgroundService && leaderAlreadyGone
+                    && kill(-pid, 0) == 0 && !ProcessReconciler.isAlive(pid: pid))
                 let capturedStart = ProcessReconciler.startTime(pid: pid)
                 // Output can be drained immediately. Publish it after the
                 // recovery metadata has been written on the main actor.
                 Task { @MainActor in
-                    if self.activeLogs[taskId]?.id == logId {
+                    // Comparing the per-run token also works after its
+                    // SwiftData log has been invalidated by a context reset.
+                    if self.executionControls[taskId] === control {
                         self.runningProcesses[taskId] = process
                         self.persistRunningPID(logId: logId, pid: pid, startTime: capturedStart)
                         LiveOutputManager.shared.processRegistered(taskId: taskId)
                     }
                 }
                 func signalTree(_ signal: Int32) {
-                    if ownsGroup { kill(-pid, signal) }
+                    // A live leader after Process has exited means PID reuse.
+                    if ownsGroup && (process.isRunning || !ProcessReconciler.isAlive(pid: pid)) {
+                        kill(-pid, signal)
+                    }
                     if process.isRunning { kill(pid, signal) }
                 }
 
@@ -1163,6 +1236,7 @@ final class ScriptExecutor: ObservableObject {
                 var stoppingAt: TimeInterval?
                 var exitedAt: TimeInterval?
                 var sentKill = false
+                var canRestart = true
                 while true {
                     for index in 0..<2 where !eof[index] {
                         // Bound each pass so a noisy stream cannot starve stop/deadline checks.
@@ -1179,14 +1253,24 @@ final class ScriptExecutor: ObservableObject {
                     let now = ProcessInfo.processInfo.systemUptime
                     let running = process.isRunning
                     if !running && exitedAt == nil { exitedAt = now }
-                    if !running && eof.allSatisfy({ $0 }) && control.stopReason == nil { break }
+                    let drained = !running && eof.allSatisfy({ $0 })
+                    // A background launcher may redirect both pipes and exit
+                    // immediately. Reap its remaining group before returning
+                    // to the restart policy, even when both pipes reached EOF.
+                    let serviceGroupAlive = isBackgroundService && !running
+                        && ProcessReconciler.groupMayBeAlive(pid)
+                    if serviceGroupAlive && (!ownsGroup || ProcessReconciler.isAlive(pid: pid)) {
+                        canRestart = false
+                        break
+                    }
+                    if drained && control.stopReason == nil && !serviceGroupAlive { break }
                     if !isUnlimited && now - started >= Double(timeoutSeconds) {
                         control.requestStop(.timeout)
                     }
                     // A shell may exit leaving background children holding its pipes.
                     // Give trailing output a bounded grace period, then clean them up.
                     let drainExpired = exitedAt.map { now - $0 >= 3 } ?? false
-                    if stoppingAt == nil && (control.stopReason != nil || drainExpired) {
+                    if stoppingAt == nil && (control.stopReason != nil || drainExpired || (drained && serviceGroupAlive)) {
                         stoppingAt = now
                         signalTree(SIGTERM)
                     }
@@ -1195,14 +1279,19 @@ final class ScriptExecutor: ObservableObject {
                         sentKill = true
                     }
                     if !running, let stoppingAt {
-                        let groupAlive = ownsGroup && kill(-pid, 0) == 0
-                        if eof.allSatisfy({ $0 }) && (!groupAlive || sentKill) { break }
-                        if now - stoppingAt >= 3.5 { break }
+                        if drained && !serviceGroupAlive && (!ownsGroup || kill(-pid, 0) != 0) { break }
+                        if now - stoppingAt >= 3.5 {
+                            canRestart = !serviceGroupAlive
+                            break
+                        }
                     }
                     Thread.sleep(forTimeInterval: 0.01)
                 }
                 process.waitUntilExit()
                 outputBuffer.consumeStdout(nil).forEach(fireDirective)
+                if !canRestart {
+                    outputBuffer.appendStderr(Data(("\n" + Self.restartPaused + "\n").utf8))
+                }
                 logFileWriter?.close()
                 let snapshot = outputBuffer.read()
                 let exitCode = Int(process.terminationStatus)
@@ -1212,7 +1301,8 @@ final class ScriptExecutor: ObservableObject {
                 let result = ProcessResult(
                     stdout: cleanTerminalOutput(decodeProcessOutput(snapshot.stdout)),
                     stderr: cleanTerminalOutput(decodeProcessOutput(snapshot.stderr)),
-                    exitCode: exitCode, status: status, outputGeneration: snapshot.generation)
+                    exitCode: exitCode, status: status, outputGeneration: snapshot.generation,
+                    canRestart: canRestart)
                 continuation.resume(returning: result)
             }
         }

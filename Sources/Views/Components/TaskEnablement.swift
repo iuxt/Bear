@@ -13,7 +13,8 @@ func setServiceAutoStart(
     context: ModelContext,
     enableLaunchAtLogin: () -> Bool = { LaunchAtLogin.shared.setEnabled(true) }
 ) -> Bool {
-    guard task.isBackgroundService else { return false }
+    guard !RecordTransfer.shared.isRestoring, task.modelContext === context,
+          !task.isDeleted, task.isBackgroundService else { return false }
     if enabled && !enableLaunchAtLogin() { return false }
 
     let previousEnabled = task.isEnabled
@@ -45,6 +46,7 @@ func setServiceAutoStart(
 /// rollback is subtle enough that two copies would drift.
 @MainActor
 func toggleTaskEnabled(_ task: ScheduledTask, context: ModelContext) {
+    guard !RecordTransfer.shared.isRestoring, task.modelContext === context, !task.isDeleted else { return }
     let prevEnabled = task.isEnabled
     let prevNextRunAt = task.nextRunAt
     let prevUpdatedAt = task.updatedAt

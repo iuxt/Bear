@@ -49,6 +49,8 @@ Choose **Export All Records** in **Settings → Import & Export** or the **File*
 
 Choose **Import & Restore** and review the task and run counts. Confirming stops running scripts and replaces all records. Runs in progress at export appear as cancelled. Only import trusted files because enabled tasks can run automatically.
 
+Crontab import skips entries that require unsupported behavior, including unescaped % for standard input and the @AppleNotOnBattery condition. Bear leaves these entries intact. Bear leaves `@reboot` unchecked by default. If you select it, the task runs every time Bear opens and the original system startup entry stays active. Only verified, saved tasks can replace entries in the system crontab. Crontab import is disabled during database recovery.
+
 ### Background programs
 
 After creating a background process, configure its restart policy, log path, maximum file size, and retained files under the editor’s Settings tab.
@@ -57,11 +59,15 @@ Repeated exits use exponential restart backoff: the configured restart delay dou
 
 Use **Start at Login** in the detail view or context menu to launch a background process when you log in. Enabling it also enables Bear’s login item. Turning off either the process setting or Bear’s login item prevents the process from starting automatically, even when you open Bear manually. Turning it off leaves the current process running; use Run and Stop to control it. The editor’s Basic tab has the same auto-start setting.
 
+Run supervised programs in the foreground. A shell script can use `exec` to replace itself with the program. When the launcher exits, Bear cleans up remaining children in the same process group. Programs that detach into their own process groups may escape supervision. For a custom log, choose a new path or a file this service previously created.
+
 ### Log files
 
 Each scheduled execution creates a separate `.log` file under `~/Library/Logs/Bear/iuxt.bear/<task name>/`, matching its Recent Runs entry. Open the log folder from the task detail view or reveal an individual execution's file in Finder. Characters that cannot be used in folder names are replaced with `-`. Each execution file is capped at 10 MiB and ends with a truncation notice when it reaches the limit. Recent Runs keeps a bounded tail of the execution output.
 
 **Clear Logs** deletes completed scheduled executions' `.log` files and Recent Runs records, and clears the displayed output. The execution count used by scheduling is preserved. An active execution keeps its current record and its file is emptied in place so it can continue writing new output. Manual tasks and background processes empty their files in place, including rotation archives. Deleting execution records or cleaning up expired history also removes their files.
+
+A log retention period of 0 days keeps logs indefinitely. Automatic cleanup and Clear Logs preserve the execution count. Deleting individual completed run records returns only those runs to the task’s remaining allowance.
 
 ### Script notifications
 

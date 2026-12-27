@@ -147,3 +147,22 @@ struct LineBufferTests {
         #expect(materialized.hasPrefix("[INFO] iteration 0 completed"))
     }
 }
+
+extension LineBufferTests {
+    @Test("Large unterminated lines survive arbitrary scalar and chunk boundaries")
+    func longLines() {
+        let text = String(repeating: "🐻中a\u{301}", count: 2048)
+        for size in [1, 7, 8192] {
+            var buffer = LineBuffer(maxLines: 30000, maxPendingBytes: size)
+            buffer.append(text)
+            #expect(buffer.pending.utf8.count <= size)
+            #expect(buffer.materialize() == text)
+            buffer.append("\rnew value\n")
+            #expect(buffer.materialize() == "new value")
+        }
+        var tail = LineBuffer(maxLines: 2, trimChunk: 0, maxPendingBytes: 8)
+        tail.append(String(repeating: "a", count: 100))
+        #expect(tail.materialize().hasPrefix("…"))
+        #expect(!tail.materialize().contains("\n"))
+    }
+}

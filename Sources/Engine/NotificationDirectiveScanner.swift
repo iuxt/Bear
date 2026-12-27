@@ -33,9 +33,13 @@ final class NotificationDirectiveScanner: @unchecked Sendable {
     private var buffer = Data()
     /// False after streaming any ordinary bytes of an unfinished line.
     private var isAtLineStart = true
+    private static let prefix = Array(sentinel.utf8)
+    private var prefixDecoder = ProcessOutputDecoder()
+    private var matchedBytes = 0
 
     func feed(_ data: Data) -> (passthrough: Data, directives: [NotificationDirective]) {
         lock.lock(); defer { lock.unlock() }
+        let previous = buffer.count
         buffer.append(data)
 
         var out = Data()
@@ -44,23 +48,32 @@ final class NotificationDirectiveScanner: @unchecked Sendable {
         // Walk the chunk once and copy ordinary lines together.
         var cursor = buffer.startIndex
         var passthroughStart = cursor
-        while let nl = buffer[cursor...].firstIndex(of: 0x0A) {
+        // Buffered bytes were searched in an earlier call. Only the newly
+        // received suffix can contain a newline.
+        var searchStart = cursor + previous
+        while let nl = buffer[searchStart...].firstIndex(of: 0x0A) {
             let afterNL = buffer.index(after: nl)
             let lineBytes = buffer[cursor..<nl]
-            if isAtLineStart, let directive = Self.parseDirective(lineBytes) {
+            if isAtLineStart, lineBytes.count <= Self.maxWithholdBytes, let directive = Self.parseDirective(lineBytes) {
                 out.append(buffer[passthroughStart..<cursor])
                 directives.append(directive)
                 passthroughStart = afterNL
             }
+            searchStart = afterNL
             cursor = afterNL
             isAtLineStart = true
         }
         out.append(buffer[passthroughStart..<cursor])
-        buffer.removeSubrange(buffer.startIndex..<cursor)
+        let consumedLine = cursor != buffer.startIndex
+        if consumedLine {
+            buffer.removeSubrange(buffer.startIndex..<cursor)
+            resetPrefix()
+        }
 
         // Trailing partial line (no \n): release unless it might still be a directive.
         if !buffer.isEmpty,
-           !isAtLineStart || !Self.couldBeDirectivePrefix(buffer) || buffer.count > Self.maxWithholdBytes {
+           !isAtLineStart || buffer.count > Self.maxWithholdBytes ||
+            !matchesPrefix(buffer.dropFirst(consumedLine ? 0 : previous)) {
             out.append(buffer)
             buffer.removeAll(keepingCapacity: true)
             isAtLineStart = false
@@ -74,12 +87,12 @@ final class NotificationDirectiveScanner: @unchecked Sendable {
     /// last directive printed without a trailing newline).
     func flush() -> (passthrough: Data, directives: [NotificationDirective]) {
         lock.lock(); defer { lock.unlock() }
-        defer { isAtLineStart = true }
+        defer { isAtLineStart = true; resetPrefix() }
         guard !buffer.isEmpty else { return (Data(), []) }
 
         var out = Data()
         var directives: [NotificationDirective] = []
-        if isAtLineStart, let directive = Self.parseDirective(buffer) {
+        if isAtLineStart, matchedBytes == Self.prefix.count, let directive = Self.parseDirective(buffer) {
             directives.append(directive)
         } else {
             out.append(buffer)
@@ -116,11 +129,22 @@ final class NotificationDirectiveScanner: @unchecked Sendable {
         return NotificationDirective(title: title, body: body)
     }
 
-    /// Strip decoration before checking a partial prefix, just as the final
-    /// parser does. An unfinished leading ANSI sequence is also withheld.
-    private static func couldBeDirectivePrefix(_ bytes: Data) -> Bool {
-        let text = decodeProcessOutput(bytes).drop(while: { $0 == " " || $0 == "\t" })
-        return text.hasPrefix(sentinel) || sentinel.hasPrefix(text)
+    private func resetPrefix() {
+        matchedBytes = 0
+        prefixDecoder = ProcessOutputDecoder()
+    }
+
+    /// Consume prefix bytes once, preserving ANSI and UTF-8 state across
+    /// reads. Once the sentinel matches, defer JSON decoding until line end.
+    private func matchesPrefix(_ bytes: Data) -> Bool {
+        if matchedBytes == Self.prefix.count { return true }
+        for scalar in prefixDecoder.decode(bytes).unicodeScalars {
+            if matchedBytes == 0 && CharacterSet.whitespacesAndNewlines.contains(scalar) { continue }
+            guard scalar.value == UInt32(Self.prefix[matchedBytes]) else { return false }
+            matchedBytes += 1
+            if matchedBytes == Self.prefix.count { break }
+        }
+        return true
     }
 }
 

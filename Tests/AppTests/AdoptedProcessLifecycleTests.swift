@@ -115,6 +115,59 @@ struct AdoptedProcessLifecycleTests {
         if action == "stop" { #expect(task.executionLogs.isEmpty) }
     }
 
+    @Test("An adopted leader cannot restart over surviving children", arguments: [true, false])
+    @MainActor
+    func survivingServiceGroup(_ childPresentAtAdoption: Bool) async throws {
+        let container = try memoryContainer()
+        let context = container.mainContext
+        let executor = ScriptExecutor()
+        let service = serviceTask()
+        service.serviceRestartPolicy = .always
+        service.serviceRestartDelaySeconds = 60
+        context.insert(service)
+        let childFile = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let script = "trap '' TERM\nprintf '%s' \"$$\" > \(ScriptExecutor.singleQuoted(childFile.path))\nexec /bin/sleep 30"
+        let gate = Pipe()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "read ready\n/bin/sh -c \(ScriptExecutor.singleQuoted(script)) & wait"]
+        process.standardInput = gate
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let groupID = process.processIdentifier
+        defer {
+            executor.cancelAll()
+            kill(-groupID, SIGKILL)
+            stop(process)
+            LiveOutputManager.shared.stopTracking(taskId: service.id)
+            try? FileManager.default.removeItem(at: childFile)
+        }
+        _ = try runningLog(for: service, process: process, in: context)
+        if !childPresentAtAdoption { executor.reconcileRunningLogs(in: context) }
+        try gate.fileHandleForWriting.write(contentsOf: Data("ready\n".utf8))
+        try await waitUntil {
+            guard let pid = try? String(contentsOf: childFile, encoding: .utf8) else { return false }
+            return Int32(pid) != nil
+        }
+        let child = try #require(Int32(try String(contentsOf: childFile, encoding: .utf8)))
+        if childPresentAtAdoption { executor.reconcileRunningLogs(in: context) }
+        process.terminate()
+        process.waitUntilExit()
+        _ = executor.pollAdoptedProcesses(in: context)
+        #expect(executor.serviceRestartDates[service.id] == nil)
+        try await waitUntil { executor.adoptedProcesses[service.id] == nil }
+        if childPresentAtAdoption {
+            #expect(!ProcessReconciler.isAlive(pid: child))
+            #expect(executor.serviceRestartDates[service.id] != nil)
+        } else {
+            #expect(ProcessReconciler.isAlive(pid: child))
+            #expect(!executor.canAutoStart(service.id))
+            #expect(executor.serviceRestartDates[service.id] == nil)
+            #expect(LiveOutputManager.shared.stderr(for: service.id)?.contains("restart is paused") == true)
+        }
+    }
+
     @Test("Adopted service exits follow their restart policy",
         arguments: [ServiceRestartPolicy.always, .onFailure, .never])
     @MainActor

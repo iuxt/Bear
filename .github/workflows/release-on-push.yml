@@ -62,6 +62,34 @@ jobs:
           brew install create-dmg || echo "::warning::Homebrew install failed. The build can fall back to hdiutil."
           python3 -m unittest discover -s scripts -v
 
+      - name: Run Swift tests in parallel and serially
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift build --build-tests --disable-automatic-resolution
+          status=0
+          run_bear_tests() {
+            local name="$1"
+            shift
+            swift test --skip-build --disable-automatic-resolution "$@" 2>&1 \
+              | tee "$RUNNER_TEMP/bear-tests-$name.log" || status=1
+          }
+          # Keep bulk SwiftData and ZIP work out of the process that measures
+          # main-queue file notifications and service startup deadlines.
+          storage='RecordArchiveTests|StorageRegressionTests|StoreRecoveryRegressionTests|LogRetentionManagerTests'
+          run_bear_tests parallel --parallel --skip "$storage"
+          run_bear_tests parallel-storage --parallel --filter "$storage"
+          run_bear_tests no-parallel --no-parallel
+          exit "$status"
+
+      - name: Preserve Swift test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swift-test-logs
+          path: ${{ runner.temp }}/bear-tests-*.log
+          if-no-files-found: ignore
+
       - name: Select signing mode
         shell: bash
         env:

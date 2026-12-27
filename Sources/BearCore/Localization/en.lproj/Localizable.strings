@@ -510,6 +510,11 @@
 
 "crontab.read_failed" = "Could not read crontab. Check permissions and reopen this window.";
 "crontab.comment.failed" = "Tasks were imported, but crontab could not be updated. Check the current entries to avoid duplicate runs.";
-"service.log.invalid" = "Choose a regular log file or enter a new file path.";
+"service.log.invalid" = "Enter a new file path or choose a log created by this service.";
 "editor.deleted" = "This task was deleted. Save the draft as a new task?";
 "editor.save_new" = "Save as New Task";
+"crontab.import.skipped" = "Skipped unsupported crontab lines %@. The original entries remain unchanged.";
+"schedule.one_shot_invalid" = "Choose a future run time or enable Run on Launch.";
+"settings.logs.retention.hint" = "Enter 0 to keep logs indefinitely. Use a nonnegative whole number.";
+"transfer.committed_warning" = "Records were replaced. Check the restored tasks and their schedules.";
+"crontab.import.reboot" = "Runs each time Bear opens. The original @reboot entry stays active.";

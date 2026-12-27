@@ -121,8 +121,15 @@ struct ServiceAutoStartTests {
     func runningServiceContinues() async throws {
         let container = try memoryContainer()
         let context = container.mainContext
+        // Keep the first run alive until the setting has been checked. A
+        // fixed sleep can expire while the main actor is busy with other tests.
+        let release = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: release) }
+        let path = ScriptExecutor.singleQuoted(release.path)
         let task = ScheduledTask(
-            name: "running service", scriptBody: "sleep 1", shell: "/bin/sh",
+            name: "running service",
+            scriptBody: "while [ ! -f \(path) ]; do /bin/sleep 0.05; done; /bin/rm -f \(path)",
+            shell: "/bin/sh",
             notifyOnSuccess: false, notifyOnFailure: false
         )
         task.isBackgroundService = true
@@ -141,7 +148,9 @@ struct ServiceAutoStartTests {
 
             #expect(setServiceAutoStart(false, task: task, context: context))
             #expect(process.isRunning, "Disabling auto-start must not stop the current run")
+            try Data().write(to: release)
             try await waitUntil { executor.runningProcesses[task.id].map { $0 !== process } == true }
+            #expect(!process.isRunning)
             #expect(!task.serviceAutoStart)
             #expect(task.isEnabled)
         } catch {

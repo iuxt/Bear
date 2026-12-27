@@ -154,6 +154,73 @@ struct StorageRegressionTests {
         #expect(executor.adoptedProcesses[task.id]?.pid == getpid())
     }
 
+    @Test("Manual deletion after retention refunds only the selected completed executions")
+    @MainActor
+    func deletionAfterRetention() async throws {
+        let container = try memoryContainer()
+        let context = container.mainContext
+        let task = ScheduledTask(name: "limited", repeatType: .everyMinute,
+                                 endRepeatType: .afterCount, endRepeatCount: 100)
+        task.executionCount = 99
+        let pending = Date().addingTimeInterval(120)
+        task.nextRunAt = pending
+        context.insert(task)
+        let cutoff = Date(timeIntervalSince1970: 100)
+        for index in 0..<99 {
+            let log = ExecutionLog(task: task)
+            log.status = .success
+            log.startedAt = index < 97 ? .distantPast : cutoff
+            context.insert(log)
+        }
+        try context.save()
+        let deleted = await LogRetentionManager.deleteExpiredLogs(in: container, before: cutoff)
+        #expect(deleted == 97)
+        #expect(task.executionCount == 99)
+        let survivor = try #require(context.fetch(ExecutionLog.history(for: task.id)).first)
+        LogDeletion.delete([survivor, survivor], in: context)
+        #expect(task.executionCount == 98)
+        #expect(task.nextRunAt == pending)
+        let saved = ModelContext(container)
+        #expect(try saved.fetchCount(FetchDescriptor<ExecutionLog>()) == 1)
+        #expect(try saved.fetch(FetchDescriptor<ScheduledTask>()).first?.executionCount == 98)
+    }
+
+    @Test("ZIP exports retain same-second logs differing only by case or a numeric suffix")
+    @MainActor
+    func distinctArchiveEntries() throws {
+        let root = try temporaryDirectory()
+        defer { try? fm.removeItem(at: root) }
+        let container = try memoryContainer()
+        let context = container.mainContext
+        let names = ["Build", "build", "Build-2", "BUILD", "Test"]
+        let logs = names.map { name in
+            let task = ScheduledTask(name: name)
+            context.insert(task)
+            let log = ExecutionLog(task: task)
+            log.status = .success
+            log.startedAt = Date(timeIntervalSince1970: 100)
+            log.stdout = "output \(name)"
+            context.insert(log)
+            return log
+        }
+        try context.save()
+        let zip = root.appendingPathComponent("logs.zip")
+        try LogExporter.makeZip(folderName: "History", logs: { visit in
+            for log in logs { try visit(log) }
+        }, to: zip)
+        let extract = Process()
+        extract.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        extract.arguments = ["-x", "-k", zip.path, root.path]
+        try extract.run()
+        extract.waitUntilExit()
+        try #require(extract.terminationStatus == 0)
+        let files = try fm.contentsOfDirectory(at: root.appendingPathComponent("History"),
+                                               includingPropertiesForKeys: nil).filter { $0.pathExtension == "log" }
+        #expect(Set(files.map { $0.lastPathComponent.lowercased() }).count == names.count)
+        let outputs = try files.map { try String(contentsOf: $0, encoding: .utf8).components(separatedBy: "\n").last ?? "" }
+        #expect(Set(outputs) == Set(names.map { "output \($0)" }))
+    }
+
     @Test("Global filters run before the display limit and all-history export has no limit")
     func historyLimit() throws {
         let container = try memoryContainer()

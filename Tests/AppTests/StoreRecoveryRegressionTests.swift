@@ -25,22 +25,70 @@ struct StoreRecoveryRegressionTests {
     }
 
     @Test("Migration copies all sidecars, preserves legacy files and is idempotent")
+    @MainActor
     func successfulMigration() throws {
         let root = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
+        atexit_b { @Sendable in try? FileManager.default.removeItem(at: root) }
+        let schema = Schema([ScheduledTask.self, ExecutionLog.self])
+        let legacy = root.appendingPathComponent("default.store")
+        let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: legacy)])
+        let task = ScheduledTask(name: "legacy")
+        container.mainContext.insert(task)
+        let log = ExecutionLog(task: task)
+        log.status = .success
+        container.mainContext.insert(log)
+        try container.mainContext.save()
+        // Keep the legacy connection open so the WAL contains committed pages.
+        defer { withExtendedLifetime(container) {} }
+        var original: [String: Data] = [:]
         for suffix in ["", "-wal", "-shm"] {
-            try Data("legacy\(suffix)".utf8).write(to: root.appendingPathComponent("default.store" + suffix))
+            original[suffix] = try Data(contentsOf: URL(fileURLWithPath: legacy.path + suffix))
         }
         let result = StoreMigration.resolveStore(appSupport: root, bundleID: "test.bundle", filename: "default.store")
-        #expect(!result.requiresRecovery)
-        for suffix in ["", "-wal", "-shm"] {
-            let expected = Data("legacy\(suffix)".utf8)
-            #expect(try Data(contentsOf: root.appendingPathComponent("default.store" + suffix)) == expected)
-            #expect(try Data(contentsOf: URL(fileURLWithPath: result.url.path + suffix)) == expected)
+        try #require(!result.requiresRecovery)
+        for (suffix, expected) in original {
+            #expect(try Data(contentsOf: URL(fileURLWithPath: legacy.path + suffix)) == expected)
+            let installed = try Data(contentsOf: URL(fileURLWithPath: result.url.path + suffix))
+            // SQLite may refresh the WAL index when inspecting the staged copy.
+            if suffix == "-shm" {
+                #expect(installed.count == expected.count)
+            } else {
+                #expect(installed == expected)
+            }
         }
         let second = StoreMigration.resolveStore(appSupport: root, bundleID: "test.bundle", filename: "default.store")
         #expect(!second.requiresRecovery)
         #expect(second.url == result.url)
+        let migrated = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, url: result.url)])
+        let migratedLog = try #require(migrated.mainContext.fetch(FetchDescriptor<ExecutionLog>()).first)
+        #expect(migratedLog.id == log.id)
+        #expect(migratedLog.task?.id == task.id)
+    }
+
+    @Test("Foreign stores are skipped and ambiguous stores require recovery",
+          arguments: ["foreign", "partial", "missingMetadata", "corrupt"])
+    func rejectUnrecognizedStores(_ kind: String) throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let legacy = root.appendingPathComponent("default.store")
+        if kind == "corrupt" {
+            try Data("broken database".utf8).write(to: legacy)
+        } else {
+            var db: OpaquePointer?
+            try #require(sqlite3_open(legacy.path, &db) == SQLITE_OK)
+            defer { sqlite3_close(db) }
+            let sql = switch kind {
+            case "foreign": "CREATE TABLE other (value TEXT)"
+            case "partial": "CREATE TABLE ZSCHEDULEDTASK (id INT)"
+            default: "CREATE TABLE ZSCHEDULEDTASK (id INT); CREATE TABLE ZEXECUTIONLOG (id INT)"
+            }
+            try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+        }
+        let original = try Data(contentsOf: legacy)
+        let result = StoreMigration.resolveStore(appSupport: root, bundleID: "test.bundle", filename: "default.store")
+        #expect(result.requiresRecovery == (kind != "foreign"))
+        #expect(try Data(contentsOf: legacy) == original)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: result.url.deletingLastPathComponent().path).isEmpty)
     }
 
     @Test("Interrupted migration refuses ambiguous sidecars without opening a new store")

@@ -32,16 +32,24 @@ final class LogRetentionManager {
         maintenance?.cancel()
     }
 
+    /// Zero keeps history indefinitely. Invalid preferences or calendar
+    /// calculations must never turn into a request to delete all history.
+    static func cutoff(for days: Int, asOf now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        guard days > 0, let date = calendar.date(byAdding: .day, value: -days, to: now),
+              date < now else { return nil }
+        return date
+    }
+
     func runCleanup(repairExistingPaths: Bool = false) {
-        guard maintenance == nil, let container else { return }
+        guard !RecordTransfer.shared.isRestoring, maintenance == nil, let container else { return }
         let configured = UserDefaults.standard.object(forKey: "logRetentionDays") as? Int ?? 30
-        let days = max(0, configured)
-        let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
         maintenance = Task {
             defer { maintenance = nil }
-            let deleted = await Self.deleteExpiredLogs(in: container, before: cutoff)
-            if deleted > 0 {
-                NSLog("Log retention removed \(deleted) expired execution log(s)")
+            if let cutoff = Self.cutoff(for: configured) {
+                let deleted = await Self.deleteExpiredLogs(in: container, before: cutoff)
+                if deleted > 0 {
+                    NSLog("Log retention removed \(deleted) expired execution log(s)")
+                }
             }
             if !Task.isCancelled {
                 await TaskLogFiles.backfillHistory(in: container, repairExistingPaths: repairExistingPaths)

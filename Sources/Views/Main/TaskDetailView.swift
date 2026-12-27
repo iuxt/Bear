@@ -97,22 +97,8 @@ struct TaskDetailView: View {
         .alert(L10n.tr("delete.title"), isPresented: $showingDeleteAlert) {
             Button(L10n.tr("delete.cancel"), role: .cancel) {}
             Button(L10n.tr("delete.confirm"), role: .destructive) {
-                let deletedName = task.name
-                let deletedTaskID = task.id
-                let deletedLogPath = task.serviceLogPath
-                let deletedRotationCount = task.serviceLogRotationCount
-                let deletedExecutionFilePaths = task.executionLogs.compactMap(\.outputFilePath)
-                ScriptExecutor.shared.cancel(taskId: task.id)
-                modelContext.delete(task)
                 do {
-                    try modelContext.save()
-                    LogFileWriter.deleteFile(
-                        for: deletedName,
-                        taskId: deletedTaskID,
-                        path: deletedLogPath,
-                        rotationCount: deletedRotationCount,
-                        executionFilePaths: deletedExecutionFilePaths
-                    )
+                    try TaskDeletion.delete(task, in: modelContext)
                 } catch {
                     presentErrorAlert(titleKey: "error.delete_failed.title",
                                       messageKey: "error.delete_failed.message",
@@ -740,7 +726,8 @@ struct TaskDetailView: View {
     /// most users won't know the difference between "live" and "phantom" so
     /// we shouldn't make them.
     private func stopOrFinalize(_ log: ExecutionLog) {
-        guard let taskId = log.task?.id else { return }
+        guard !RecordTransfer.shared.isRestoring, log.modelContext === modelContext,
+              let taskId = log.task?.id else { return }
         if scheduler.runningTaskIDs.contains(taskId) {
             ScriptExecutor.shared.cancel(taskId: taskId)
             ActionToast.notify(.stopped(taskName: task.name), wantsBanner: task.notifyOnAction)

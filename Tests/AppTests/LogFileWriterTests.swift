@@ -131,3 +131,54 @@ struct LogFileWriterTests {
         #expect(try String(contentsOf: url, encoding: .utf8) == "fresh output")
     }
 }
+
+extension LogFileWriterTests {
+    @Test("A pre-existing external file is rejected before any writes, and failed rotations are visible")
+    func rejectForeignLog() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = UUID()
+        let url = root.appendingPathComponent("existing.log")
+        try Data("123".utf8).write(to: url)
+        #expect(!LogFileWriter.validServiceDestination(url, taskId: id))
+        #expect(LogFileWriter(taskName: "custom", taskId: id, path: url.path, append: true,
+                              maximumBytes: 4, rotationCount: 2) == nil)
+        #expect(try Data(contentsOf: url) == Data("123".utf8))
+        let owned = root.appendingPathComponent("new.log")
+        #expect(LogFileWriter.validServiceDestination(owned, taskId: id))
+        let writer = try #require(LogFileWriter(taskName: "custom", taskId: id, path: owned.path,
+                                                append: true, maximumBytes: 4, rotationCount: 1))
+        #expect(LogFileWriter.validServiceDestination(owned, taskId: id))
+        let archive = owned.appendingPathExtension("1")
+        try Data("other".utf8).write(to: archive)
+        writer.append(Data("12345".utf8))
+        #expect(writer.writeFailed)
+        #expect(try Data(contentsOf: archive) == Data("other".utf8))
+        try FileManager.default.moveItem(at: archive, to: root.appendingPathComponent("other"))
+        try writer.clear(includingArchives: true)
+        #expect(!writer.writeFailed)
+        writer.append(Data("abcde".utf8))
+        writer.close()
+        #expect(try Data(contentsOf: archive) == Data("abcd".utf8))
+        #expect(try Data(contentsOf: owned) == Data("e".utf8))
+    }
+
+    @Test("Deletion before a service writer opens discards only the late default file")
+    func lateServiceFile() throws {
+        let taskID = UUID()
+        let name = "late-service-\(taskID)"
+        let url = try #require(LogFileWriter.fileURL(for: name, taskId: taskID))
+        defer { try? LogFileWriter.removeFile(url) }
+        LogFileWriter.deleteFile(for: name, taskId: taskID)
+        let writer = try #require(LogFileWriter(taskName: name, taskId: taskID, append: true))
+        writer.discardAfterTaskDeletion()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+
+        let custom = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        defer { try? LogFileWriter.removeFile(custom) }
+        let other = try #require(LogFileWriter(taskName: name, taskId: taskID, path: custom.path, append: true))
+        other.discardAfterTaskDeletion()
+        #expect(FileManager.default.fileExists(atPath: custom.path))
+    }
+}

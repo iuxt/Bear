@@ -2,20 +2,8 @@
 import Foundation
 import BearCore
 
-/// O(1)-per-chunk append-only line buffer. Replaces the previous design that
-/// re-allocated the entire stdout/stderr String on every chunk via
-/// `String(s.suffix(maxOutputSize))` — that was the smoking gun behind
-/// issue #28 (single-core pegged at 100% by `appendStdout`, UI freeze).
-///
-/// Design:
-/// - Lines accumulate in a normal `[String]`. Each newline-terminated chunk
-///   becomes one entry. Append is O(1) amortized.
-/// - Over the cap, we `removeFirst(N)` in a batch (amortized O(1) per append).
-/// - The trailing incomplete line lives in `pending` so a chunk that ends
-///   mid-line doesn't get stranded as a half-line in `lines`.
-/// - `\r` (carriage return) resets the current line — that's the same
-///   terminal semantics the old `appendWithCR` simulated, but O(C) on chunk
-///   size only, never O(N) on existing buffer.
+/// Bounded live tail. Long logical lines occupy several fragments without
+/// inserting newlines into the display or retaining the entire input chunk.
 public struct LineBuffer: Sendable {
     /// Cap on retained lines. Beyond `maxLines + trimChunk`, drop oldest
     /// `trimChunk` lines. The batched trim is what keeps append amortized O(1).
@@ -26,14 +14,20 @@ public struct LineBuffer: Sendable {
     /// `pending` unbounded.
     let maxPendingBytes: Int
 
-    private(set) var lines: [String] = []
+    struct Fragment: Sendable {
+        let text: String
+        let terminated: Bool
+    }
+
+    private(set) var lines: [Fragment] = []
+    private var startsMidLine = false
     private(set) var pending: String = ""
     private var pendingCarriageReturn = false
 
     public init(maxLines: Int = 5000, trimChunk: Int = 1000, maxPendingBytes: Int = 8 * 1024) {
-        self.maxLines = maxLines
-        self.trimChunk = trimChunk
-        self.maxPendingBytes = maxPendingBytes
+        self.maxLines = max(1, maxLines)
+        self.trimChunk = max(0, trimChunk)
+        self.maxPendingBytes = max(1, maxPendingBytes)
     }
 
     /// Append a chunk. The chunk may contain zero or more newlines.
@@ -48,7 +42,7 @@ public struct LineBuffer: Sendable {
             guard scalar == "\r" || scalar == "\n" else { continue }
             appendSegment(chunk[segmentStart..<index])
             if scalar == "\n" {
-                lines.append(pending)
+                lines.append(Fragment(text: pending, terminated: true))
                 pending = ""
                 pendingCarriageReturn = false
             } else {
@@ -57,20 +51,10 @@ public struct LineBuffer: Sendable {
             segmentStart = chunk.unicodeScalars.index(after: index)
         }
         appendSegment(chunk[segmentStart...])
-        var p = pending
-        if p.utf8.count > maxPendingBytes {
-            // Pending overflows — promote the suffix as a "line" so it shows
-            // in materialize() and reset pending. Otherwise an output without
-            // newlines (rare but possible) would get stranded.
-            let suffix = String(p.suffix(maxPendingBytes))
-            lines.append(String(suffix.dropLast(maxPendingBytes / 2)))
-            p = String(suffix.suffix(maxPendingBytes / 2))
-        }
-        pending = p
-
         // Amortized trim: drop a batch of oldest lines when significantly
         // over cap. This keeps append amortized O(1).
         if lines.count > maxLines + trimChunk {
+            startsMidLine = !lines[lines.count - maxLines - 1].terminated
             lines.removeFirst(lines.count - maxLines)
         }
     }
@@ -78,22 +62,45 @@ public struct LineBuffer: Sendable {
     private mutating func appendSegment(_ segment: Substring) {
         guard !segment.isEmpty else { return }
         if pendingCarriageReturn {
+            while lines.last?.terminated == false { lines.removeLast() }
+            if lines.isEmpty { startsMidLine = false }
             pending = ""
             pendingCarriageReturn = false
         }
         pending.append(contentsOf: segment)
+        guard pending.utf8.count > maxPendingBytes else { return }
+        let bytes = pending.utf8
+        var start = bytes.startIndex
+        while let limit = bytes.index(start, offsetBy: maxPendingBytes, limitedBy: bytes.endIndex),
+              limit < bytes.endIndex {
+            var split = limit
+            while split > start && bytes[split] & 0xc0 == 0x80 {
+                split = bytes.index(before: split)
+            }
+            // A test or custom limit can be smaller than one scalar.
+            if split == start { split = pending.unicodeScalars.index(after: start) }
+            lines.append(Fragment(text: String(decoding: bytes[start..<split], as: UTF8.self),
+                                  terminated: false))
+            start = split
+        }
+        pending = String(decoding: bytes[start...], as: UTF8.self)
     }
 
     /// Build a single string for display. O(N) but called only from UI
     /// (~10 Hz at most), not on every chunk arrival.
     public func materialize() -> String {
-        if pending.isEmpty {
-            return lines.joined(separator: "\n")
+        var text = startsMidLine ? "…" : ""
+        var newline = false
+        for fragment in lines {
+            if newline { text.append("\n") }
+            text.append(fragment.text)
+            newline = fragment.terminated
         }
-        if lines.isEmpty {
-            return pending
+        if !pending.isEmpty {
+            if newline { text.append("\n") }
+            text.append(pending)
         }
-        return lines.joined(separator: "\n") + "\n" + pending
+        return text
     }
 
     public var isEmpty: Bool {
@@ -112,8 +119,6 @@ final class LiveOutputManager: ObservableObject {
     private var trackingIDs: Set<UUID> = []
     private var buffers: [UUID: IOBatcher] = [:]
     private var waitingForRegistration: Set<UUID> = []
-
-    private init() {}
 
     func startTracking(taskId: UUID, waitForRegistration: Bool = false) {
         buffers[taskId] = IOBatcher(taskId: taskId)
@@ -137,6 +142,14 @@ final class LiveOutputManager: ObservableObject {
             buffers.removeValue(forKey: taskId)
             tick.removeValue(forKey: taskId)
         }
+    }
+
+    /// The executor has drained. Restored tasks may reuse the very same UUIDs.
+    func resetAfterRestore() {
+        waitingForRegistration.removeAll()
+        trackingIDs.removeAll()
+        buffers.removeAll()
+        tick.removeAll()
     }
 
     func outputBuffer(for taskId: UUID) -> IOBatcher? {

@@ -6,6 +6,19 @@ import BearCore
 
 @Suite("Automatic log retention")
 struct LogRetentionManagerTests {
+    @Test("Zero keeps all history, negative preferences cannot trigger cleanup")
+    @MainActor
+    func retentionCutoff() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        for days in [Int.min, -1, 0] {
+            #expect(LogRetentionManager.cutoff(for: days, asOf: now, calendar: calendar) == nil)
+        }
+        #expect(LogRetentionManager.cutoff(for: 30, asOf: now, calendar: calendar)
+                == now.addingTimeInterval(-30 * 86400))
+    }
+
     @Test("Expired finished logs are removed without resetting execution count", arguments: [true, false])
     @MainActor
     func removesOnlyExpiredFinishedLogs(inMemory: Bool) async throws {

@@ -506,9 +506,14 @@
 
 "crontab.read_failed" = "crontab konnte nicht gelesen werden. Prüfe die Berechtigungen und öffne das Fenster erneut.";
 "crontab.comment.failed" = "Aufgaben importiert, aber crontab konnte nicht aktualisiert werden. Prüfe die Einträge, um doppelte Ausführungen zu vermeiden.";
-"service.log.invalid" = "Wähle eine reguläre Protokolldatei oder gib einen neuen Dateipfad ein.";
+"service.log.invalid" = "Gib einen neuen Pfad ein oder wähle eine von diesem Dienst erstellte Protokolldatei.";
 "editor.deleted" = "Diese Aufgabe wurde gelöscht. Entwurf als neue Aufgabe sichern?";
 "editor.save_new" = "Als neue Aufgabe sichern";
 "task.detail.log_directory" = "Protokollordner";
 "clear_logs.failed.title" = "Protokolle konnten nicht geleert werden";
 "clear_logs.failed.message" = "Protokolldateien konnten nicht geleert werden: %@";
+"crontab.import.skipped" = "Die nicht unterstützten crontab-Zeilen %@ wurden übersprungen und bleiben unverändert.";
+"schedule.one_shot_invalid" = "Wähle einen zukünftigen Zeitpunkt oder aktiviere die Ausführung beim App-Start.";
+"settings.logs.retention.hint" = "Mit 0 bleiben die Protokolle dauerhaft erhalten. Nur ganze Zahlen ab 0 sind zulässig.";
+"transfer.committed_warning" = "Die Daten wurden ersetzt. Bitte die wiederhergestellten Aufgaben und Zeitpläne prüfen.";
+"crontab.import.reboot" = "Wird bei jedem Öffnen von Bear ausgeführt. Der ursprüngliche @reboot-Eintrag bleibt aktiv.";

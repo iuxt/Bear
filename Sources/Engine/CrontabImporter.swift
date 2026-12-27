@@ -4,6 +4,7 @@ import BearCore
 
 /// Imports tasks from the system crontab.
 struct CrontabImporter {
+    private static let importedTimeoutSeconds = 300
 
     struct CrontabEntry: Sendable {
         let cronExpression: String
@@ -12,6 +13,49 @@ struct CrontabImporter {
         fileprivate(set) var lineIndex = -1
         fileprivate var snapshot: String?
         let environment: [String: String]
+
+        // Bear can offer "on app launch" as an explicit approximation of
+        // @reboot, but it must never disable that system startup entry.
+        var isReboot: Bool { cronExpression == "@reboot" }
+
+        func canReplaceOriginal(with task: ScheduledTask) -> Bool {
+            guard !isReboot, let script else { return false }
+            return task.isEnabled && !task.isManualOnly && !task.isBackgroundService
+                && task.scriptFilePath == nil && task.scriptBody == script
+                && task.shell == (environment["SHELL"] ?? "/bin/sh")
+                && (task.environmentVariables ?? [:]) == environment
+                && task.preRunCommand.isEmpty && task.workingDirectory == nil
+                && task.timeoutSeconds == CrontabImporter.importedTimeoutSeconds
+                && task.schedule == .cron && task.cronExpression == cronExpression
+                && task.timeZoneIdentifier == environment["CRON_TZ"]
+                && task.endRepeatType == .never && task.jitterSeconds == 0
+                && !task.runOnLaunch && !task.runMissedExecution && task.nextRunAt != nil
+        }
+
+        /// cron parses '%' even inside shell quotes. Bear doesn't supply cron's
+        /// stdin payload or its macOS power-source condition.
+        var script: String? {
+            guard !command.isEmpty,
+                  command.split(maxSplits: 1, whereSeparator: \.isWhitespace).first != "@AppleNotOnBattery"
+            else { return nil }
+            guard command.contains("%") else { return command }
+            var result = ""
+            var escaped = false
+            for scalar in command.unicodeScalars {
+                if escaped {
+                    if scalar != "%" { result.append("\\") }
+                    escaped = false
+                } else if scalar == "\\" {
+                    escaped = true
+                    continue
+                } else if scalar == "%" {
+                    return nil
+                }
+                result.unicodeScalars.append(scalar)
+            }
+            if escaped { result.append("\\") }
+            return result
+        }
 
         init(
             cronExpression: String,
@@ -27,9 +71,9 @@ struct CrontabImporter {
     }
 
     /// Read current user's crontab entries
-    static func readCrontab() async throws -> [CrontabEntry] {
+    static func readCrontab() async throws -> (entries: [CrontabEntry], skippedLines: [Int]) {
         try await Task.detached(priority: .userInitiated) {
-            parseSnapshot(try readSnapshot(allowMissing: true))
+            parseSnapshotReport(try readSnapshot(allowMissing: true))
         }.value
     }
 
@@ -59,7 +103,12 @@ struct CrontabImporter {
     }
 
     static func parseSnapshot(_ output: String) -> [CrontabEntry] {
+        parseSnapshotReport(output).entries
+    }
+
+    static func parseSnapshotReport(_ output: String) -> (entries: [CrontabEntry], skippedLines: [Int]) {
         var entries: [CrontabEntry] = []
+        var skippedLines: [Int] = []
         var environment: [String: String] = [:]
         for (index, line) in output.components(separatedBy: "\n").enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -69,13 +118,15 @@ struct CrontabImporter {
                 continue
             }
 
-            if var entry = parseCrontabLine(trimmed, environment: environment) {
+            if var entry = parseCrontabLine(trimmed, environment: environment), entry.script != nil {
                 entry.lineIndex = index
                 entry.snapshot = output
                 entries.append(entry)
+            } else {
+                skippedLines.append(index + 1)
             }
         }
-        return entries
+        return (entries, skippedLines)
     }
 
     /// Parse a single crontab line into cron expression + command
@@ -205,11 +256,15 @@ struct CrontabImporter {
     /// Throws the underlying save error so the caller can present UI;
     /// this keeps the importer free of AppKit/UI dependencies.
     @MainActor
-    static func importEntries(_ entries: [CrontabEntry], into context: ModelContext) throws -> Int {
-        var imported = 0
+    static func importEntries(
+        _ entries: [CrontabEntry], into context: ModelContext,
+        didSave: ([UUID]) -> Void = { _ in }
+    ) throws -> Int {
+        guard !RecordTransfer.shared.isRestoring else { throw CocoaError(.userCancelled) }
         var insertedTasks: [ScheduledTask] = []
         for entry in entries {
-            let isReboot = entry.cronExpression == "@reboot"
+            guard let script = entry.script else { continue }
+            let isReboot = entry.isReboot
             let scheduleInfo: (repeatType: RepeatType, date: Date?) = isReboot
                 ? (RepeatType.never, nil)
                 : cronToRepeatType(entry.cronExpression)
@@ -219,12 +274,13 @@ struct CrontabImporter {
 
             let task = ScheduledTask(
                 name: name,
-                scriptBody: entry.command,
-                shell: entry.environment["SHELL"] ?? "/bin/bash",
+                scriptBody: script,
+                shell: entry.environment["SHELL"] ?? "/bin/sh",
                 scheduledDate: scheduleInfo.date,
                 repeatType: scheduleInfo.repeatType,
                 endRepeatType: .never,
                 isEnabled: true,
+                timeoutSeconds: importedTimeoutSeconds,
                 notifyOnFailure: true
             )
             task.environmentVariables = entry.environment.isEmpty ? nil : entry.environment
@@ -246,8 +302,8 @@ struct CrontabImporter {
 
             context.insert(task)
             insertedTasks.append(task)
-            imported += 1
         }
+        guard !insertedTasks.isEmpty else { return 0 }
         do {
             try context.save()
         } catch {
@@ -258,7 +314,8 @@ struct CrontabImporter {
             }
             throw error
         }
-        return imported
+        didSave(insertedTasks.map(\.id))
+        return insertedTasks.count
     }
 
     /// Comment out specified lines in the crontab
@@ -279,7 +336,7 @@ struct CrontabImporter {
             var lines = snapshot.components(separatedBy: "\n")
             for entry in entries {
                 let index = entry.lineIndex
-                guard entry.snapshot == snapshot, lines.indices.contains(index),
+                guard !entry.isReboot, entry.script != nil, entry.snapshot == snapshot, lines.indices.contains(index),
                       lines[index].trimmingCharacters(in: .whitespaces) == entry.originalLine
                 else { return false }
                 lines[index] = "# [Bear imported] " + lines[index]

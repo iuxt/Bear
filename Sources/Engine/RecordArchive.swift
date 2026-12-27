@@ -13,7 +13,14 @@ struct RecordArchive: Sendable {
     private let header: Header
     private let history: Data
     var taskCount: Int { header.tasks.count }
-    let logCount: Int
+    private let logIDs: Set<UUID>
+    var logCount: Int { logIDs.count }
+
+    /// The live database was replaced, but the independent read-back failed.
+    /// Callers must discard stale models and reconcile the new store.
+    struct CommittedRestoreError: Error {
+        let underlying: Error
+    }
 
     private struct Header: Codable {
         let format: String
@@ -184,7 +191,7 @@ struct RecordArchive: Sendable {
         }
         self.header = header
         self.history = history
-        logCount = seen.count
+        logIDs = seen
     }
 
     private static func forEachRun(in data: Data, _ visit: (Run) throws -> Void) throws {
@@ -197,11 +204,12 @@ struct RecordArchive: Sendable {
         }
     }
 
-    /// Never use a path from the input file. Stage outputs in a fresh directory
-    /// and remove them on any failure, including a failed persistent-store swap.
+    /// Never use a path from the input file. Staged outputs become durable
+    /// when the live context saves or the verified recovery store is installed.
     func replaceRecords(
         in context: ModelContext, logRoot: URL? = nil,
-        commit: (ModelContext) throws -> Void = { try $0.save() }
+        commit: (ModelContext) throws -> Void = { try $0.save() },
+        installStagedStore: (() throws -> Void)? = nil
     ) throws {
         let oldTasks = try context.fetch(FetchDescriptor<ScheduledTask>())
         let oldLogs = try context.fetch(FetchDescriptor<ExecutionLog>())
@@ -213,6 +221,7 @@ struct RecordArchive: Sendable {
             tasks[task.id] = task
         }
         var directory: URL?
+        var liveStoreCommitted = false
         do {
             try Self.forEachRun(in: history) { run in
                 if run.output != nil && directory == nil {
@@ -231,7 +240,11 @@ struct RecordArchive: Sendable {
             for log in oldLogs where log.task == nil { context.delete(log) }
             for task in oldTasks { context.delete(task) }
             try commit(context)
+            liveStoreCommitted = installStagedStore == nil
+            try verifyReplacement(in: context.container, taskIDs: Set(tasks.keys))
+            try installStagedStore?()
         } catch {
+            if liveStoreCommitted { throw CommittedRestoreError(underlying: error) }
             context.rollback()
             if let directory { try? FileManager.default.removeItem(at: directory) }
             throw error
@@ -241,5 +254,23 @@ struct RecordArchive: Sendable {
             try? LogFileWriter.removeFile(file)
             LogFileWriter.removeEmptyDirectory(file.deletingLastPathComponent())
         }
+    }
+
+    /// A fresh context also sees writes made outside the application's restore gate.
+    private func verifyReplacement(in container: ModelContainer, taskIDs: Set<UUID>) throws {
+        let check = ModelContext(container)
+        var taskRequest = FetchDescriptor<ScheduledTask>()
+        taskRequest.propertiesToFetch = [\.id]
+        let savedTasks = try check.fetch(taskRequest)
+        guard savedTasks.count == taskCount, Set(savedTasks.map(\.id)) == taskIDs else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+        var remaining = logIDs
+        var logRequest = FetchDescriptor<ExecutionLog>()
+        logRequest.propertiesToFetch = [\.id]
+        try check.enumerate(logRequest, batchSize: 256) { row in
+            guard remaining.remove(row.id) != nil else { throw CocoaError(.fileWriteUnknown) }
+        }
+        guard remaining.isEmpty else { throw CocoaError(.fileWriteUnknown) }
     }
 }

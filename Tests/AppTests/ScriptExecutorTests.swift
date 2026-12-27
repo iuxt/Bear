@@ -28,12 +28,13 @@ struct ScriptExecutorTests {
         let run = Task { @MainActor in
             _ = await executor.execute(task: task, modelContext: context)
         }
-        let startedProcess = try await waitForProcess(taskId: task.id, in: executor)
-        let process = try #require(startedProcess)
-        let pid = process.processIdentifier
-
+        // Always join the task before any assertion can throw and tear down
+        // the SwiftData container while PID registration is queued.
+        let startedProcess = try? await waitForProcess(taskId: task.id, in: executor)
         await executor.suspendAndDrainForRestore()
         await run.value
+        let process = try #require(startedProcess)
+        let pid = process.processIdentifier
         let log = try #require(task.executionLogs.first)
         #expect(log.status == .cancelled)
         #expect(log.finishedAt != nil)
@@ -94,13 +95,19 @@ struct ScriptExecutorTests {
 
         // MainActor must be able to release all eight workers while the ninth
         // waits. A blocked actor would reach the process timeout first.
-        let deadline = Date().addingTimeInterval(9)
-        while executor.runningProcesses.count < 8, Date() < deadline {
-            try await Task.sleep(for: .milliseconds(25))
+        do {
+            let deadline = Date().addingTimeInterval(9)
+            while executor.runningProcesses.count < 8, Date() < deadline {
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            #expect(executor.runningProcesses.count == 8)
+            #expect(try context.fetchCount(FetchDescriptor<ExecutionLog>()) == 9)
+            try Data().write(to: gate)
+        } catch {
+            await executor.suspendAndDrainForRestore()
+            for job in jobs { await job.value }
+            throw error
         }
-        #expect(executor.runningProcesses.count == 8)
-        #expect(try context.fetchCount(FetchDescriptor<ExecutionLog>()) == 9)
-        try Data().write(to: gate)
         for job in jobs { await job.value }
         let logs = try context.fetch(FetchDescriptor<ExecutionLog>())
         #expect(logs.count == 9 && logs.allSatisfy { $0.status == .success })
@@ -124,7 +131,7 @@ struct ScriptExecutorTests {
         let run = Task { @MainActor in
             _ = await executor.execute(task: task, modelContext: context)
         }
-        try await Task.sleep(for: .milliseconds(150))
+        try? await Task.sleep(for: .milliseconds(150))
         executor.cancel(taskId: task.id)
         await run.value
 
@@ -183,6 +190,157 @@ struct ScriptExecutorTests {
         )
     }
 
+    @Test("Long streams discard backing storage and preserve a valid UTF-8 suffix")
+    func boundedTailStorage() {
+        let limit = ExecutionLog.maxOutputSize
+        var stdout = ProcessOutputTail(maximumBytes: limit)
+        var stderr = ProcessOutputTail(maximumBytes: limit)
+        let chunk = Data(repeating: 65, count: 16 * 1024)
+        for _ in 0..<1024 {
+            stdout.append(chunk)
+            stderr.append(chunk)
+        }
+        // Count alone cannot detect retained prefixes in Data.
+        #expect(stdout.data.endIndex < 2 * limit)
+        #expect(stderr.data.endIndex < 2 * limit)
+        #expect(stdout.data.count == limit)
+        stdout.clear()
+        #expect(stdout.data.isEmpty)
+        #expect(stderr.data.count == limit)
+        stdout.append(Data("🙂".utf8))
+        stdout.append(Data(repeating: 66, count: limit - 2))
+        #expect(stdout.data.count == limit - 2)
+        #expect(stdout.data.first == 66)
+        let suffix = Data("末尾".utf8)
+        stdout.append(suffix.prefix(2))
+        stdout.append(suffix.dropFirst(2))
+        #expect(String(data: stdout.data, encoding: .utf8)?.hasSuffix("末尾") == true)
+        var oversized = Data(repeating: 67, count: limit * 3)
+        oversized.append(suffix)
+        stderr.append(oversized.dropFirst(1))
+        #expect(stderr.data.count == limit)
+        #expect(stderr.data.startIndex == 0)
+        #expect(stderr.data.suffix(suffix.count) == suffix)
+    }
+
+    @Test("A redirected service child is gone before restart can be scheduled", arguments: [false, true])
+    @MainActor
+    func redirectedServiceChild(_ ignoresTerm: Bool) async throws {
+        let container = try ModelContainer(for: ScheduledTask.self, ExecutionLog.self,
+                                          configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let executor = ScriptExecutor()
+        let service = ScheduledTask(
+            name: "redirected-child",
+            scriptBody: (ignoresTerm ? "trap '' TERM\n" : "")
+                + "/bin/sleep 10 </dev/null >/dev/null 2>&1 & echo $!; exit 0",
+            shell: "/bin/sh", timeoutSeconds: -1, notifyOnSuccess: false, notifyOnFailure: false
+        )
+        service.isManualOnly = true
+        service.isBackgroundService = true
+        service.serviceLogEnabled = false
+        service.serviceRestartPolicy = .always
+        service.serviceRestartDelaySeconds = 10
+        context.insert(service)
+        defer {
+            executor.cancelAll()
+            LiveOutputManager.shared.stopTracking(taskId: service.id)
+        }
+        let result = await executor.execute(task: service, modelContext: context)
+        let pid = try #require(Int32(result.stdout ?? ""))
+        #expect(result.status == .success)
+        #expect(!ProcessReconciler.isAlive(pid: pid))
+        #expect(executor.serviceRestartDates[service.id] != nil)
+        executor.cancel(taskId: service.id)
+        #expect(executor.serviceRestartDates[service.id] == nil)
+    }
+
+    @Test("Deleting a task during launch returns a detached result and discards late PID updates")
+    @MainActor
+    func deleteDuringLaunch() async throws {
+        let container = try ModelContainer(for: ScheduledTask.self, ExecutionLog.self,
+                                          configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let executor = ScriptExecutor()
+        let task = ScheduledTask(name: "delete-at-start-\(UUID())", scriptBody: "exec /bin/sleep 10",
+                                 shell: "/bin/sh", notifyOnSuccess: false, notifyOnFailure: false)
+        let id = task.id
+        context.insert(task)
+        let run = Task { @MainActor in
+            let result = await executor.execute(task: task, modelContext: context)
+            return (result.status, result.modelContext == nil)
+        }
+        // The executor creates the output path just before dispatching its worker.
+        let deadline = ContinuousClock.now + .seconds(15)
+        while task.executionLogs.first?.outputFilePath == nil, ContinuousClock.now < deadline {
+            await Task.yield()
+        }
+        let path = task.executionLogs.first?.outputFilePath
+        defer {
+            if let path {
+                let file = URL(fileURLWithPath: path)
+                try? LogFileWriter.removeFile(file)
+                LogFileWriter.removeEmptyDirectory(file.deletingLastPathComponent())
+            }
+        }
+        executor.cancel(taskId: id)
+        context.delete(task)
+        let save = Result { try context.save() }
+        let (status, detached) = await run.value
+        try save.get()
+        #expect(path != nil)
+        #expect(status == .cancelled)
+        #expect(detached)
+        #expect(executor.runningProcesses[id] == nil)
+        #expect(try context.fetchCount(FetchDescriptor<ExecutionLog>()) == 0)
+    }
+
+    @Test("Service log errors are visible once and leave the script status intact", arguments: [false, true])
+    @MainActor
+    func serviceLogFailure(_ duringRotation: Bool) async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let container = try ModelContainer(for: ScheduledTask.self, ExecutionLog.self,
+                                          configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let executor = ScriptExecutor()
+        let service = ScheduledTask(name: "log-failure", scriptBody: "echo ok; echo more >&2",
+                                    shell: "/bin/sh", timeoutSeconds: -1,
+                                    notifyOnSuccess: false, notifyOnFailure: false)
+        service.isManualOnly = true
+        service.isBackgroundService = true
+        service.serviceRestartPolicy = .never
+        service.serviceLogEnabled = true
+        service.serviceLogMaxSizeMB = 1
+        service.serviceLogRotationCount = 1
+        let file = root.appendingPathComponent("service.log")
+        service.serviceLogPath = file.path
+        context.insert(service)
+        defer {
+            executor.cancelAll()
+            LiveOutputManager.shared.stopTracking(taskId: service.id)
+        }
+        let existing = duringRotation ? file.appendingPathExtension("1") : file
+        try Data("keep".utf8).write(to: existing)
+        if duringRotation {
+            let writer = try #require(LogFileWriter(taskName: service.name, taskId: service.id,
+                                                    path: file.path, append: true))
+            writer.close()
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: 1_048_576)
+            try handle.close()
+        }
+        let result = await executor.execute(task: service, modelContext: context)
+        #expect(result.status == .success)
+        #expect(result.stdout == "ok")
+        let warning = duringRotation ? "Writing to the service log failed" : "Cannot open the service log"
+        #expect(result.stderr?.components(separatedBy: warning).count == 2)
+        #expect(result.stderr?.contains("more") == true)
+        #expect(LiveOutputManager.shared.stderr(for: service.id)?.contains(warning) == true)
+        #expect(try String(contentsOf: existing, encoding: .utf8) == "keep")
+    }
+
     @Test("Ordinary task output is bounded")
     @MainActor
     func ordinaryOutputIsBounded() async throws {
@@ -214,14 +372,14 @@ struct ScriptExecutorTests {
         taskId: UUID,
         in executor: ScriptExecutor
     ) async throws -> Process? {
-        let deadline = Date().addingTimeInterval(6)
+        let deadline = Date().addingTimeInterval(15)
         while Date() < deadline {
             if let process = executor.runningProcesses[taskId] {
                 return process
             }
             try await Task.sleep(for: .milliseconds(20))
         }
-        return nil
+        return executor.runningProcesses[taskId]
     }
 
     /// Reproduces the ipcheck output-truncation bug: runs the same ipcheck

@@ -123,23 +123,8 @@ struct TaskListView: View {
                     Button(L10n.tr("delete.cancel"), role: .cancel) {}
                     Button(L10n.tr("delete.confirm"), role: .destructive) {
                         if let task = taskToDelete {
-                            let deletedName = task.name
-                            let deletedTaskID = task.id
-                            let deletedLogPath = task.serviceLogPath
-                            let deletedRotationCount = task.serviceLogRotationCount
-                            let deletedExecutionFilePaths = task.executionLogs.compactMap(\.outputFilePath)
-                            if selectedTask == task { selectedTask = nil }
-                            ScriptExecutor.shared.cancel(taskId: task.id)
-                            modelContext.delete(task)
                             do {
-                                try modelContext.save()
-                                LogFileWriter.deleteFile(
-                                    for: deletedName,
-                                    taskId: deletedTaskID,
-                                    path: deletedLogPath,
-                                    rotationCount: deletedRotationCount,
-                                    executionFilePaths: deletedExecutionFilePaths
-                                )
+                                try TaskDeletion.delete(task, in: modelContext)
                             } catch {
                                 presentErrorAlert(titleKey: "error.delete_failed.title",
                                                   messageKey: "error.delete_failed.message",
@@ -299,6 +284,7 @@ struct TaskListView: View {
     }
 
     private func duplicateTask(_ task: ScheduledTask) {
+        guard !RecordTransfer.shared.isRestoring, task.modelContext === modelContext, !task.isDeleted else { return }
         let copy = Self.duplicate(task)
         modelContext.insert(copy)
         do {

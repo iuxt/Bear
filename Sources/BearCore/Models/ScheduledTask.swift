@@ -365,6 +365,9 @@ public final class ScheduledTask {
     public func alignTimeOnlySchedule(asOf date: Date, resetAnchor: Bool = false) {
         guard !hasDate, hasTime, schedule != .cron, let anchor = scheduledDate else { return }
         let calendar = scheduleCalendar
+        // A time-only one-shot is resolved to a specific instant in the editor.
+        // Don't pull tomorrow's occurrence back into today on scheduler restart.
+        if repeatType == .never && !resetAnchor { return }
         guard resetAnchor || calendar.compare(anchor, to: date, toGranularity: .day) == .orderedDescending
         else { return }
         var components = calendar.dateComponents([.year, .month, .day], from: date)
@@ -372,7 +375,15 @@ public final class ScheduledTask {
         components.hour = clock.hour
         components.minute = clock.minute
         guard let aligned = calendar.date(from: components) else { return }
-        scheduledDate = aligned
+        if repeatType == .never, aligned <= date {
+            // A spring gap may have moved today's 02:30 to 03:30. Find the
+            // next occurrence of the requested clock, not the adjusted one.
+            // During a fall-back this may still be later today.
+            scheduledDate = calendar.nextDate(after: date, matching: clock,
+                                               matchingPolicy: .nextTimePreservingSmallerComponents)
+        } else {
+            scheduledDate = aligned
+        }
         nextRunAt = nil
     }
 
@@ -381,12 +392,14 @@ public final class ScheduledTask {
     @discardableResult
     public func rebaseScheduleIfNeeded(to systemTimeZone: TimeZone = .current) -> Bool {
         if let explicitZone = scheduleTimeZone {
-            scheduleAnchorTimeZoneIdentifier = explicitZone.identifier
+            if scheduleAnchorTimeZoneIdentifier != explicitZone.identifier {
+                scheduleAnchorTimeZoneIdentifier = explicitZone.identifier
+            }
             return false
         }
+        guard scheduleAnchorTimeZoneIdentifier != systemTimeZone.identifier else { return false }
         defer { scheduleAnchorTimeZoneIdentifier = systemTimeZone.identifier }
         guard let previous = scheduleAnchorTimeZoneIdentifier,
-              previous != systemTimeZone.identifier,
               let oldZone = TimeZone(identifier: previous) else { return false }
         var oldCalendar = Calendar.current
         oldCalendar.timeZone = oldZone

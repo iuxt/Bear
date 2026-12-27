@@ -43,7 +43,7 @@ struct LogExporter {
         }
     }
 
-    private typealias LogSource = (_ visit: (ExecutionLog) throws -> Void) throws -> Void
+    typealias LogSource = (_ visit: (ExecutionLog) throws -> Void) throws -> Void
 
     private static func exportArchive(nameHint: String, logs: LogSource) {
         let hint = sanitize(nameHint)
@@ -84,27 +84,29 @@ struct LogExporter {
     /// Build a `.zip` at `destination` one log at a time. Uses
     /// `NSFileCoordinator(.forUploading)` — the system's dependency-free zipper —
     /// over a temporary folder so the archive contains `<folderName>/<file>.log`.
-    private static func makeZip(folderName: String,
-                                logs: LogSource,
-                                to destination: URL) throws {
+    static func makeZip(folderName: String, logs: LogSource, to destination: URL) throws {
         let fm = FileManager.default
         let tmpRoot = fm.temporaryDirectory.appendingPathComponent("bear-export-\(UUID().uuidString)", isDirectory: true)
         let dir = tmpRoot.appendingPathComponent(folderName, isDirectory: true)
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: tmpRoot) }
 
+        // An archive created on a case-sensitive volume may be extracted on
+        // the default case-insensitive one. Keep the original display casing.
         var occurrences: [String: Int] = [:]
         var used = Set<String>()
         try logs { log in
             let base = "\(fileStamp.string(from: log.startedAt))-\(sanitize(log.task?.name ?? L10n.tr("log.unknown_task")))"
-            var number = occurrences[base, default: 1]
-            var name = number == 1 ? "\(base).log" : "\(base)-\(number).log"
-            while !used.insert(name).inserted {
+            let key = base.folding(options: .caseInsensitive, locale: nil)
+            var number = occurrences[key, default: 1]
+            var suffix = number == 1 ? "" : "-\(number)"
+            while !used.insert(key + suffix).inserted {
                 number += 1
-                name = "\(base)-\(number).log"
+                suffix = "-\(number)"
             }
-            occurrences[base] = number + 1
-            try renderOne(log).write(to: dir.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            occurrences[key] = number + 1
+            let url = dir.appendingPathComponent("\(base)\(suffix).log")
+            try Data(renderOne(log).utf8).write(to: url, options: .withoutOverwriting)
         }
 
         let coordinator = NSFileCoordinator()

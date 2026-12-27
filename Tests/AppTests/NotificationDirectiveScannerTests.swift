@@ -163,3 +163,22 @@ struct NotificationDirectiveScannerTests {
         #expect(str(pass) == "visible-output-line-AFTER-directive\n")
     }
 }
+
+extension NotificationDirectiveScannerTests {
+    @Test("Long whitespace and split ANSI prefixes preserve directive recognition")
+    func incrementalPrefix() {
+        let scanner = NotificationDirectiveScanner()
+        let spaces = Data(repeating: 0x20, count: 4096)
+        for _ in 0..<64 { #expect(scanner.feed(spaces).passthrough.isEmpty) }
+        for byte in "\u{1B}[32m@bear:notify {\"title\":\"ok\"}".utf8 {
+            #expect(scanner.feed(Data([byte])).passthrough.isEmpty)
+        }
+        #expect(scanner.flush().directives.map(\.title) == ["ok"])
+        let oversized = Data(repeating: 32, count: 1 << 20)
+        #expect(scanner.feed(oversized).passthrough.isEmpty)
+        let more = Data("@bear:notify {\"title\":\"over cap\"}\n".utf8)
+        let result = scanner.feed(more)
+        #expect(result.directives.isEmpty)
+        #expect(result.passthrough == oversized + more)
+    }
+}

@@ -7,6 +7,7 @@ struct CrontabImportView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var entries: [CrontabImporter.CrontabEntry] = []
+    @State private var skippedLines: [Int] = []
     @State private var selectedEntries: Set<Int> = []
     @State private var readFailed = false
     @State private var writing = false
@@ -15,6 +16,7 @@ struct CrontabImportView: View {
     @State private var importedCount = 0
     @State private var showingCommentConfirm = false
     @State private var importedEntries: [CrontabImporter.CrontabEntry] = []
+    @State private var importedIDs: [UUID] = []
 
     var body: some View {
         VStack(spacing: 0) {
@@ -26,6 +28,14 @@ struct CrontabImportView: View {
                     Text(L10n.tr("crontab.import.description"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    if !skippedLines.isEmpty {
+                        let lines = skippedLines.map(String.init).joined(separator: ", ")
+                        Text(L10n.tr("crontab.import.skipped", lines))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                            .lineLimit(3)
+                            .help(lines)
+                    }
                 }
                 Spacer()
             }
@@ -71,6 +81,11 @@ struct CrontabImportView: View {
                                 .font(.system(.caption, design: .monospaced))
                         }
                         .foregroundStyle(.secondary)
+                        if entry.isReboot {
+                            Text(L10n.tr("crontab.import.reboot"))
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
                     }
                     .padding(.vertical, 2)
                     .tag(entry.lineIndex)
@@ -114,11 +129,14 @@ struct CrontabImportView: View {
         .onAppear { loadCrontab() }
         .alert(L10n.tr("crontab.comment.title"), isPresented: $showingCommentConfirm) {
             Button(L10n.tr("crontab.comment.yes"), role: .destructive) {
+                guard RecordTransfer.shared.canImportCrontab(in: modelContext) else { return }
                 let entries = importedEntries
                 writing = true
                 Task {
                     defer { writing = false }
-                    if !(await CrontabImporter.commentOutEntries(entries)) {
+                    if !(await RecordTransfer.shared.commentImportedCrontab(
+                        entries, taskIDs: importedIDs, in: modelContext
+                    )) {
                         let alert = NSAlert()
                         alert.messageText = L10n.tr("crontab.comment.failed")
                         alert.alertStyle = .warning
@@ -137,30 +155,38 @@ struct CrontabImportView: View {
         Task {
             let loaded = try? await CrontabImporter.readCrontab()
             readFailed = loaded == nil
-            entries = loaded ?? []
-            selectedEntries = Set(entries.map(\.lineIndex))
+            entries = loaded?.entries ?? []
+            skippedLines = loaded?.skippedLines ?? []
+            selectedEntries = Set(entries.filter { !$0.isReboot }.map(\.lineIndex))
             isLoading = false
         }
     }
 
     private func performImport() {
+        guard RecordTransfer.shared.canImportCrontab(in: modelContext) else { return }
         let selected = entries.filter { selectedEntries.contains($0.lineIndex) }
+        var savedIDs: [UUID] = []
         do {
-            importedCount = try CrontabImporter.importEntries(selected, into: modelContext)
+            importedCount = try CrontabImporter.importEntries(selected, into: modelContext) { ids in
+                savedIDs = ids
+            }
         } catch {
             presentErrorAlert(titleKey: "error.import_failed.title",
                               messageKey: "error.import_save_failed",
                               error: error)
             return
         }
-        importedEntries = selected
+        guard importedCount > 0, importedCount == selected.count else { return }
+        let replaceable = zip(selected, savedIDs).filter { !$0.0.isReboot }
+        importedEntries = replaceable.map { $0.0 }
+        importedIDs = replaceable.map { $0.1 }
         TaskScheduler.shared.rebuildSchedule()
 
         withAnimation {
             importCompleted = true
         }
 
-        // After a short delay, ask about commenting out
+        guard !importedEntries.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             showingCommentConfirm = true
         }

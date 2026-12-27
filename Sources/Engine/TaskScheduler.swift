@@ -11,6 +11,8 @@ final class TaskScheduler: ObservableObject {
     @Published var runningTaskIDs: Set<UUID> = []
 
     private var masterTimer: Timer?
+    private var dueContinuation: Task<Void, Never>?
+    private var rebuildRequested = false
     private var modelContext: ModelContext?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
@@ -52,18 +54,25 @@ final class TaskScheduler: ObservableObject {
         runningTaskIDs.formUnion(executor.adoptedProcesses.keys)
         isRunning = true
 
-        // Include disabled tasks: their anchors must also follow zone changes.
-        let descriptor = FetchDescriptor<ScheduledTask>()
+        // Leave cached schedules in the store. Include disabled tasks when
+        // their anchors need repair after an offline time-zone change.
+        let now = Date()
+        let zone = TimeZone.current.identifier
+        let descriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate {
+            ($0.isEnabled && !$0.isManualOnly && $0.nextRunAt == nil)
+            || ($0.scheduleAnchorTimeZoneIdentifier ?? "") != ($0.timeZoneIdentifier ?? zone)
+            || (!$0.hasDate && $0.hasTime && $0.scheduledDate != nil && $0.scheduledDate! > now)
+        })
         if let tasks = try? modelContext.fetch(descriptor) {
-            let now = Date()
             for task in tasks {
                 let rebased = task.rebaseScheduleIfNeeded()
                 task.alignTimeOnlySchedule(asOf: now)
                 if task.isEnabled && (rebased || task.nextRunAt == nil) {
-                    task.nextRunAt = computeNextRunDate(for: task, after: now)
+                    let next = computeNextRunDate(for: task, after: now)
+                    if next != task.nextRunAt { task.nextRunAt = next }
                 }
             }
-            do { try modelContext.save() } catch { NSLog("⚠️ TaskScheduler save failed: \(error)") }
+            saveScheduleChanges()
         }
 
         rebuildSchedule()
@@ -82,8 +91,7 @@ final class TaskScheduler: ObservableObject {
     }
 
     func stop() {
-        masterTimer?.invalidate()
-        masterTimer = nil
+        cancelPendingSchedule()
         isRunning = false
         hasFiredLaunchTasks = false
         removeSleepWakeObservers()
@@ -107,6 +115,12 @@ final class TaskScheduler: ObservableObject {
         masterTimer = nil
 
         guard isRunning, !isPausedForRestore, let modelContext else { return }
+        if dueContinuation != nil {
+            // Finish this pass using its original due cutoff, then query once
+            // more for any edits/new occurrences that arrived between batches.
+            rebuildRequested = true
+            return
+        }
 
         let now = Date()
         let launchSweepFinished = hasFiredLaunchTasks
@@ -115,17 +129,46 @@ final class TaskScheduler: ObservableObject {
                 && $0.nextRunAt != nil && $0.nextRunAt! <= now
         })
         do {
-            let tasks = try modelContext.fetch(due)
-            for task in tasks {
-                guard let nextRun = task.nextRunAt else { continue }
-                if now.timeIntervalSince(nextRun) <= 60 || task.runMissedExecution {
-                    fireTask(task)
-                } else {
-                    task.nextRunAt = computeNextRunDate(for: task, after: now)
-                }
-            }
-            if !tasks.isEmpty { saveScheduleChanges() }
+            dispatchDue(try modelContext.fetch(due)[...], asOf: now)
+        } catch {
+            NSLog("⚠️ TaskScheduler fetch failed: \(error)")
+        }
+    }
 
+    /// Each worker creates a log and saves it on the main actor before it
+    /// waits for a process slot. Give UI work a turn between groups of starts.
+    private func dispatchDue(_ tasks: ArraySlice<ScheduledTask>, asOf now: Date) {
+        guard isRunning, !isPausedForRestore, let modelContext else { return }
+        let batch = tasks.prefix(8)
+        for task in batch {
+            // The user may edit or delete a task while an earlier group starts.
+            guard task.modelContext === modelContext, !task.isDeleted,
+                  task.isEnabled, hasFiredLaunchTasks || !task.runOnLaunch,
+                  let nextRun = task.nextRunAt, nextRun <= now else { continue }
+            if now.timeIntervalSince(nextRun) <= 60 || task.runMissedExecution {
+                fireTask(task)
+            } else {
+                task.nextRunAt = computeNextRunDate(for: task, after: now)
+            }
+        }
+        if !batch.isEmpty { saveScheduleChanges() }
+        if tasks.count > batch.count {
+            let remaining = tasks.dropFirst(batch.count)
+            dueContinuation = Task { @MainActor [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                self.dueContinuation = nil
+                self.dispatchDue(remaining, asOf: now)
+            }
+            return
+        }
+        if rebuildRequested {
+            rebuildRequested = false
+            rebuildSchedule()
+            return
+        }
+
+        let launchSweepFinished = hasFiredLaunchTasks
+        do {
             // An overdue occurrence held by a running task is reconsidered on completion.
             // Ask the store for just the next future row so neither case scans all tasks.
             var future = FetchDescriptor<ScheduledTask>(
@@ -147,6 +190,14 @@ final class TaskScheduler: ObservableObject {
         }
     }
 
+    private func cancelPendingSchedule() {
+        masterTimer?.invalidate()
+        masterTimer = nil
+        dueContinuation?.cancel()
+        dueContinuation = nil
+        rebuildRequested = false
+    }
+
     private func saveScheduleChanges() {
         guard let modelContext, modelContext.hasChanges else { return }
         do { try modelContext.save() }
@@ -155,8 +206,7 @@ final class TaskScheduler: ObservableObject {
 
     func pauseForRestore() {
         isPausedForRestore = true
-        masterTimer?.invalidate()
-        masterTimer = nil
+        cancelPendingSchedule()
         // Cancellation owns adopted-process cleanup during the drain; a liveness
         // poll must not remove its PID before the SIGKILL escalation runs.
         resumeAdoptionPollAfterRestore = adoptionPollTimer != nil
@@ -347,7 +397,7 @@ final class TaskScheduler: ObservableObject {
         }
         withUnsafeBytes(of: taskID.uuid) { $0.forEach(mix) }
         withUnsafeBytes(of: base.timeIntervalSince1970.bitPattern) { $0.forEach(mix) }
-        let offset = hash % UInt64(jitterSeconds + 1)
+        let offset = hash % (UInt64(jitterSeconds) + 1)
         return base.addingTimeInterval(TimeInterval(offset))
     }
 

@@ -510,6 +510,11 @@
 
 "crontab.read_failed" = "無法讀取 crontab，請檢查權限並重新開啟此視窗。";
 "crontab.comment.failed" = "任務已匯入，但無法更新 crontab。請核對目前的項目，避免重複執行。";
-"service.log.invalid" = "請選擇一般日誌檔案或輸入新檔案路徑。";
+"service.log.invalid" = "請輸入新檔案路徑，或選擇此服務建立的日誌檔案。";
 "editor.deleted" = "此任務已刪除。要將草稿另存為新任務嗎？";
 "editor.save_new" = "另存為新任務";
+"crontab.import.skipped" = "已略過無法等效匯入的第 %@ 行，保留原 crontab 項目。";
+"schedule.one_shot_invalid" = "請選擇未來的執行時間，或開啟每次 App 啟動時執行。";
+"settings.logs.retention.hint" = "輸入 0 可永久保留日誌。僅支援非負整數。";
+"transfer.committed_warning" = "記錄已取代，請檢查還原後的任務與排程。";
+"crontab.import.reboot" = "匯入後每次開啟 Bear 都會執行。原有的 @reboot 項目仍會生效。";

@@ -96,6 +96,13 @@ public enum ProcessReconciler {
         }
     }
 
+    /// A group can outlive its leader. This is a restart veto only. Sending
+    /// a signal to an adopted group still requires a verified GroupIdentity.
+    public static func groupMayBeAlive(_ pid: Int32) -> Bool {
+        guard pid > 1 else { return false }
+        return kill(-pid, 0) == 0 || errno != ESRCH
+    }
+
     public static func isAlive(pid: Int32) -> Bool {
         guard pid > 0 else { return false }
         // kill(pid, 0): no signal sent, just permission/existence check.

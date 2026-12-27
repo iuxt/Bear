@@ -8,8 +8,8 @@ import BearCore
 /// drag the file into Console.app.
 ///
 /// Manual tasks truncate on each run. Background programs append and can
-/// rotate by size. Failure to open or write is silently swallowed: logging
-/// breakage must never take down a task run.
+/// rotate by size. The executor surfaces file errors independently of the
+/// script exit status.
 final class LogFileWriter: @unchecked Sendable {
     let fileURL: URL
     private let customOwner: UUID?
@@ -19,6 +19,9 @@ final class LogFileWriter: @unchecked Sendable {
     private let rotationCount: Int
     private let truncateAtLimit: Bool
     private var didReachLimit = false
+    private var failed = false
+    private var closed = false
+    var writeFailed: Bool { queue.sync { failed } }
     private var currentBytes: Int64
     enum Stream { case stdout, stderr }
     private var stdoutDecoder = ProcessOutputDecoder()
@@ -45,7 +48,7 @@ final class LogFileWriter: @unchecked Sendable {
             guard let defaultURL = Self.fileURL(for: taskName, taskId: taskId) else { return nil }
             url = defaultURL
         }
-        let owner = (path?.isEmpty == false && append) ? taskId : nil
+        let owner = (path?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false && append) ? taskId : nil
         self.customOwner = owner
         guard let handle = Self.openLog(url, owner: owner, append: append) else { return nil }
         let fm = FileManager.default
@@ -67,7 +70,7 @@ final class LogFileWriter: @unchecked Sendable {
     func append(_ data: Data, stream: Stream = .stdout) {
         guard !data.isEmpty else { return }
         queue.sync {
-            guard handle != nil, !didReachLimit else { return }
+            guard handle != nil, !failed, !didReachLimit else { return }
             let text: String
             switch stream {
             case .stdout: text = stdoutDecoder.decode(data)
@@ -81,7 +84,7 @@ final class LogFileWriter: @unchecked Sendable {
     static let scheduledRunMaximumBytes: Int64 = 10 * 1024 * 1024
 
     private func write(_ data: Data) {
-        guard !data.isEmpty, let handle, !didReachLimit else { return }
+        guard !data.isEmpty, let handle, !failed, !didReachLimit else { return }
         guard truncateAtLimit else {
             writeRotating(data)
             return
@@ -95,15 +98,14 @@ final class LogFileWriter: @unchecked Sendable {
                 try handle.write(contentsOf: data)
                 currentBytes += Int64(data.count)
             } catch {
-                // The failed write may have advanced the file offset.
-                didReachLimit = true
+                failed = true
             }
         } else {
             let count = Self.scalarBoundary(in: data, at: remaining)
             var finalChunk = data.prefix(count)
             finalChunk.append(marker.prefix(available - count))
             didReachLimit = true
-            try? handle.write(contentsOf: finalChunk)
+            do { try handle.write(contentsOf: finalChunk) } catch { failed = true }
         }
     }
 
@@ -113,15 +115,17 @@ final class LogFileWriter: @unchecked Sendable {
     private func writeRotating(_ data: Data) {
         guard handle != nil else { return }
         guard maximumBytes > 0 else {
-            try? handle?.write(contentsOf: data)
-            currentBytes += Int64(data.count)
+            do {
+                try handle?.write(contentsOf: data)
+                currentBytes += Int64(data.count)
+            } catch { failed = true }
             return
         }
 
         var offset = 0
         while offset < data.count {
             if currentBytes >= maximumBytes {
-                guard rotate() else { return }
+                guard rotate() else { failed = true; return }
             }
             let capacity = Int(maximumBytes - currentBytes)
             guard capacity > 0 else { return }
@@ -134,7 +138,7 @@ final class LogFileWriter: @unchecked Sendable {
             }
             if count == 0 {
                 if currentBytes > 0 {
-                    guard rotate() else { return }
+                    guard rotate() else { failed = true; return }
                     continue
                 }
                 // A pathological byte limit smaller than one scalar: keep the
@@ -151,6 +155,7 @@ final class LogFileWriter: @unchecked Sendable {
                 currentBytes += Int64(count)
                 offset += count
             } catch {
+                failed = true
                 return
             }
         }
@@ -164,9 +169,13 @@ final class LogFileWriter: @unchecked Sendable {
         return (info.st_mode & S_IFMT) == S_IFREG && info.st_nlink == 1
     }
 
-    // A custom path alone is never evidence of ownership. Mark files we
-    // actually create. Pre-existing files may be appended to, never cleared
-    // or rotated. A volume without extended attributes fails closed.
+    // A rotating service must be able to rotate what it writes. Editing and
+    // opening use the same ownership rule, including after an app restart.
+    static func validServiceDestination(_ url: URL, taskId: UUID) -> Bool {
+        guard validDestination(url) else { return false }
+        return !FileManager.default.fileExists(atPath: url.path) || owns(url, owner: taskId)
+    }
+
     static func owns(_ url: URL, owner: UUID?) -> Bool {
         guard validDestination(url), FileManager.default.fileExists(atPath: url.path) else { return false }
         guard let owner else { return true }
@@ -180,12 +189,20 @@ final class LogFileWriter: @unchecked Sendable {
         let flags = O_WRONLY | O_NOFOLLOW | O_NONBLOCK | (append ? O_APPEND : 0)
         var fd = open(url.path, flags | O_CREAT | O_EXCL, 0o600)
         if fd >= 0, let owner {
-            _ = owner.uuidString.withCString { fsetxattr(fd, ownerAttribute, $0, 36, 0, 0) }
+            guard owner.uuidString.withCString({ fsetxattr(fd, ownerAttribute, $0, 36, 0, 0) }) == 0 else {
+                Darwin.close(fd)
+                return nil
+            }
         } else if fd < 0, errno == EEXIST, !exclusive {
-            // A service cannot take over another service's marked log.
-            if let owner, getxattr(url.path, ownerAttribute, nil, 0, 0, XATTR_NOFOLLOW) >= 0,
-               !owns(url, owner: owner) { return nil }
             fd = open(url.path, flags)
+            if fd >= 0, let owner {
+                var bytes = [UInt8](repeating: 0, count: 36)
+                guard fgetxattr(fd, ownerAttribute, &bytes, 36, 0, 0) == 36,
+                      bytes.elementsEqual(owner.uuidString.utf8) else {
+                    Darwin.close(fd)
+                    return nil
+                }
+            }
         }
         guard fd >= 0 else { return nil }
         var info = stat()
@@ -206,9 +223,9 @@ final class LogFileWriter: @unchecked Sendable {
     }
 
     private func rotate() -> Bool {
-        try? handle?.close()
-        handle = nil
         guard Self.owns(fileURL, owner: customOwner) else { return false }
+        do { try handle?.close() } catch { return false }
+        handle = nil
         if rotationCount > 0 {
             for index in stride(from: rotationCount, through: 1, by: -1) {
                 let destination = rotatedURL(index)
@@ -250,6 +267,14 @@ final class LogFileWriter: @unchecked Sendable {
     /// Serializing with append/rotation also resets the current byte count.
     func clear(includingArchives: Bool = false) throws {
         try queue.sync {
+            // A failed rotation may already have closed the file or moved it
+            // into an archive. Retry the same ownership-checked open as launch.
+            if failed && !closed {
+                guard let replacement = Self.openLog(fileURL, owner: customOwner, append: true)
+                else { throw CocoaError(.fileWriteNoPermission) }
+                try? handle?.close()
+                handle = replacement
+            }
             if customOwner != nil && !Self.owns(fileURL, owner: customOwner) {
                 throw CocoaError(.fileWriteNoPermission)
             }
@@ -266,6 +291,7 @@ final class LogFileWriter: @unchecked Sendable {
             }
             currentBytes = 0
             didReachLimit = false
+            if !closed { failed = false }
             stdoutDecoder = ProcessOutputDecoder()
             stderrDecoder = ProcessOutputDecoder()
         }
@@ -285,10 +311,24 @@ final class LogFileWriter: @unchecked Sendable {
     /// no-ops. The on-disk file is left in place for the user to inspect.
     func close() {
         queue.sync { [self] in
+            closed = true
             write(Data(stdoutDecoder.finish().utf8))
             write(Data(stderrDecoder.finish().utf8))
-            try? handle?.close()
+            do { try handle?.close() } catch { failed = true }
             handle = nil
+        }
+    }
+
+    /// Deletion can finish before the asynchronous open returns. Remove
+    /// only Bear's default file and only if it is still the one we opened.
+    func discardAfterTaskDeletion() {
+        defer { close() }
+        queue.sync {
+            guard customOwner == nil, let handle else { return }
+            var opened = stat(), current = stat()
+            guard fstat(handle.fileDescriptor, &opened) == 0, lstat(fileURL.path, &current) == 0,
+                  opened.st_dev == current.st_dev, opened.st_ino == current.st_ino else { return }
+            try? Self.removeFile(fileURL)
         }
     }
 

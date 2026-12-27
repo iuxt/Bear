@@ -506,9 +506,14 @@
 
 "crontab.read_failed" = "Impossibile leggere crontab. Verifica i permessi e riapri questa finestra.";
 "crontab.comment.failed" = "Attività importate, ma non è stato possibile aggiornare crontab. Controlla le voci per evitare esecuzioni duplicate.";
-"service.log.invalid" = "Seleziona un file di log normale o inserisci un nuovo percorso file.";
+"service.log.invalid" = "Inserisci un nuovo percorso o scegli un registro creato da questo servizio.";
 "editor.deleted" = "Questa attività è stata eliminata. Salvare la bozza come nuova attività?";
 "editor.save_new" = "Salva come nuova attività";
 "task.detail.log_directory" = "Cartella dei log";
 "clear_logs.failed.title" = "Impossibile svuotare i log";
 "clear_logs.failed.message" = "Impossibile svuotare i file di log: %@";
+"crontab.import.skipped" = "Le righe crontab non supportate (%@) sono state ignorate e lasciate invariate.";
+"schedule.one_shot_invalid" = "Scegli un orario futuro o attiva l’esecuzione all’avvio dell’app.";
+"settings.logs.retention.hint" = "Inserisci 0 per conservare i registri a tempo indeterminato. Usa un intero non negativo.";
+"transfer.committed_warning" = "I dati sono stati sostituiti. Controlla le attività ripristinate e le relative pianificazioni.";
+"crontab.import.reboot" = "Viene eseguita a ogni apertura di Bear. La voce @reboot originale resta attiva.";

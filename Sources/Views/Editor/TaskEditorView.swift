@@ -15,6 +15,24 @@ enum ScriptSource: String, CaseIterable {
     }
 }
 
+/// The switch displays the effective state, but an unrelated edit must
+/// preserve the service preference even when the global login item is off.
+struct ServiceAutoStartDraft {
+    var choice: Bool?
+
+    func displayed(for service: ScheduledTask?, loginEnabled: Bool) -> Bool {
+        choice ?? service.map { $0.isEnabled && $0.serviceAutoStart && loginEnabled } ?? true
+    }
+
+    func preference(for service: ScheduledTask?) -> Bool {
+        choice ?? service?.serviceAutoStart ?? true
+    }
+
+    func shouldRegisterLogin(for service: ScheduledTask?) -> Bool {
+        choice ?? (service == nil)
+    }
+}
+
 struct TaskEditorView: View {
     @Environment(\.modelContext) private var modelContext
     @ObservedObject private var language = LanguageManager.shared
@@ -23,6 +41,10 @@ struct TaskEditorView: View {
     @ObservedObject private var editorState = EditorState.shared
 
     var task: ScheduledTask? { editorState.taskToEdit }
+    private var liveTask: ScheduledTask? {
+        guard let task, task.modelContext === modelContext, !task.isDeleted else { return nil }
+        return task
+    }
 
     // Basic
     @State private var name = ""
@@ -31,7 +53,8 @@ struct TaskEditorView: View {
     // Schedule
     @State private var isManualOnly = false
     @State private var isBackgroundService = false
-    @State private var serviceAutoStart = true
+    @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
+    @State private var serviceAutoStart = ServiceAutoStartDraft()
     @State private var serviceRestartPolicy: ServiceRestartPolicy = .onFailure
     @State private var serviceRestartDelaySeconds = 3
     @State private var serviceLogEnabled = true
@@ -248,7 +271,10 @@ struct TaskEditorView: View {
             Section(L10n.tr("editor.section.basic")) {
                 TextField(L10n.tr("editor.name"), text: $name, prompt: Text(L10n.tr("editor.name.placeholder")))
                 if isBackgroundService {
-                    Toggle(L10n.tr("service.auto_start"), isOn: $serviceAutoStart)
+                    Toggle(L10n.tr("service.auto_start"), isOn: Binding(
+                        get: { serviceAutoStart.displayed(for: liveTask, loginEnabled: launchAtLogin.isEnabled) },
+                        set: { serviceAutoStart.choice = $0 }
+                    ))
                         .toggleStyle(.switch)
                         .help(L10n.tr("service.auto_start.help"))
                 } else {
@@ -479,6 +505,8 @@ struct TaskEditorView: View {
                         Label(L10n.tr("task.detail.next_run"), systemImage: "clock.arrow.circlepath")
                     }
                 }
+            } else if isEnabled && !runOnLaunch && !useCron && repeatType == .never {
+                Text(L10n.tr("schedule.one_shot_invalid")).foregroundStyle(.orange)
             }
             } // end !isManualOnly
         }
@@ -894,7 +922,10 @@ struct TaskEditorView: View {
     }
 
     private func previewNextRun() -> Date? {
-        scheduleConfiguration.nextRun(taskID: editingID ?? newTaskID, executionCount: loadedCount)
+        let current = liveTask
+        return scheduleConfiguration.nextRun(taskID: editingID ?? newTaskID,
+                                             executionCount: current?.executionCount ?? loadedCount,
+                                             replacing: current)
     }
 
     /// Cleans up a hand-entered path so the common paste shapes just work:
@@ -958,7 +989,7 @@ struct TaskEditorView: View {
         isEnabled = true
         isBackgroundService = editorState.creationKind == .background
         isManualOnly = isBackgroundService
-        serviceAutoStart = true
+        serviceAutoStart = ServiceAutoStartDraft()
         serviceRestartPolicy = .onFailure
         serviceRestartDelaySeconds = 3
         serviceLogEnabled = true
@@ -1028,8 +1059,7 @@ struct TaskEditorView: View {
         runOnLaunch = task.runOnLaunch
         isManualOnly = task.isManualOnly
         isBackgroundService = task.isBackgroundService
-        LaunchAtLogin.shared.refresh()
-        serviceAutoStart = task.isEnabled && task.serviceAutoStart && LaunchAtLogin.shared.isEnabled
+        if isBackgroundService { launchAtLogin.refresh() }
         serviceRestartPolicy = task.serviceRestartPolicy
         serviceRestartDelaySeconds = task.serviceRestartDelaySeconds
         serviceLogEnabled = task.serviceLogEnabled
@@ -1082,14 +1112,7 @@ struct TaskEditorView: View {
     }
 
     private func save() {
-        let normalizedServiceLogPath = Self.normalizePath(serviceLogPath)
-        if isBackgroundService, !normalizedServiceLogPath.isEmpty,
-           !LogFileWriter.validDestination(URL(fileURLWithPath: normalizedServiceLogPath)) {
-            let alert = NSAlert()
-            alert.messageText = L10n.tr("service.log.invalid")
-            alert.runModal()
-            return
-        }
+        guard !RecordTransfer.shared.isRestoring else { return }
         do {
             try TaskEditorCommit.validate(task, id: editingID, in: modelContext)
         } catch TaskEditorCommit.Failure.deleted {
@@ -1105,7 +1128,16 @@ struct TaskEditorView: View {
             presentErrorAlert(titleKey: "error.save_failed.title", messageKey: "error.save_failed.message", error: error)
             return
         }
-        if isBackgroundService && serviceAutoStart && !LaunchAtLogin.shared.setEnabled(true) {
+        let normalizedServiceLogPath = Self.normalizePath(serviceLogPath)
+        if isBackgroundService, serviceLogEnabled, !normalizedServiceLogPath.isEmpty,
+           !LogFileWriter.validServiceDestination(URL(fileURLWithPath: normalizedServiceLogPath),
+                                                  taskId: editingID ?? newTaskID) {
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("service.log.invalid")
+            alert.runModal()
+            return
+        }
+        if isBackgroundService && serviceAutoStart.shouldRegisterLogin(for: task) && !launchAtLogin.setEnabled(true) {
             return
         }
         let target = ScheduledTask()
@@ -1128,11 +1160,11 @@ struct TaskEditorView: View {
         target.notificationTemplate = notificationTemplate.trimmingCharacters(in: .whitespacesAndNewlines)
         target.strongReminder = strongReminder
         target.ignoreExitCode = ignoreExitCode
-        target.isEnabled = isBackgroundService || isEnabled
+        target.isEnabled = isBackgroundService ? (serviceAutoStart.choice != nil || (task?.isEnabled ?? true)) : isEnabled
         target.updatedAt = Date()
 
         target.isBackgroundService = isBackgroundService
-        target.serviceAutoStart = serviceAutoStart
+        target.serviceAutoStart = serviceAutoStart.preference(for: task)
         target.serviceRestartPolicy = serviceRestartPolicy
         target.serviceRestartDelaySeconds = max(1, serviceRestartDelaySeconds)
         target.serviceLogEnabled = serviceLogEnabled
@@ -1153,10 +1185,14 @@ struct TaskEditorView: View {
             target.scriptBody = scriptBody
         }
 
-        if target.isEnabled {
-            target.nextRunAt = TaskScheduler.shared.computeNextRunDate(for: target, after: now)
-        } else {
-            target.nextRunAt = nil
+        target.nextRunAt = TaskScheduleConfiguration.nextRun(for: target, replacing: task, after: now)
+        if target.isEnabled, !target.isManualOnly, !target.runOnLaunch,
+           TaskScheduler.isScheduledOneShot(task: target, triggeredBy: .schedule), target.nextRunAt == nil {
+            selectedTab = 2
+            let alert = NSAlert()
+            alert.messageText = L10n.tr("schedule.one_shot_invalid")
+            alert.runModal()
+            return
         }
 
         let saved: ScheduledTask

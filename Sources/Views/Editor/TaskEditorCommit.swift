@@ -31,6 +31,7 @@ enum TaskEditorCommit {
 
     static func save(_ draft: ScheduledTask, existing: ScheduledTask?, in context: ModelContext,
                      commit: (ModelContext) throws -> Void = { try $0.save() }) throws -> ScheduledTask {
+        guard !RecordTransfer.shared.isRestoring else { throw CocoaError(.userCancelled) }
         guard let existing else {
             context.insert(draft)
             do { try commit(context) }

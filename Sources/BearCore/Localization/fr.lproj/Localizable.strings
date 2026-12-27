@@ -460,9 +460,14 @@
 
 "crontab.read_failed" = "Impossible de lire crontab. Vérifiez les autorisations et rouvrez cette fenêtre.";
 "crontab.comment.failed" = "Les tâches ont été importées, mais crontab n’a pas pu être mis à jour. Vérifiez les entrées pour éviter les doubles exécutions.";
-"service.log.invalid" = "Choisissez un fichier journal ordinaire ou saisissez un nouveau chemin de fichier.";
+"service.log.invalid" = "Saisissez un nouveau chemin ou choisissez un journal créé par ce service.";
 "editor.deleted" = "Cette tâche a été supprimée. Enregistrer le brouillon comme nouvelle tâche ?";
 "editor.save_new" = "Enregistrer comme nouvelle tâche";
 "task.detail.log_directory" = "Dossier des journaux";
 "clear_logs.failed.title" = "Impossible de vider les journaux";
 "clear_logs.failed.message" = "Impossible de vider les fichiers journaux : %@";
+"crontab.import.skipped" = "Les lignes crontab non prises en charge (%@) ont été ignorées et restent inchangées.";
+"schedule.one_shot_invalid" = "Choisissez une heure à venir ou activez l’exécution au lancement de l’app.";
+"settings.logs.retention.hint" = "Saisissez 0 pour conserver les journaux indéfiniment. Utilisez un entier positif ou nul.";
+"transfer.committed_warning" = "Les données ont été remplacées. Vérifiez les tâches restaurées et leurs horaires.";
+"crontab.import.reboot" = "S’exécute à chaque ouverture de Bear. L’entrée @reboot d’origine reste active.";
