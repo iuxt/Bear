@@ -7,8 +7,8 @@
 <h3 align="center">Bear</h3>
 
 <p align="center">
-  <strong>A native macOS app for managing scheduled tasks.</strong><br>
-  No crontab, no launchd — just Bear.
+  <strong>Schedule scripts and manage background processes on macOS.</strong><br>
+  Run commands on demand or on a schedule, check logs, and get notified when a task fails.
 </p>
 
 <p align="center">
@@ -17,7 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="#build-from-source"><strong>Build from source</strong></a> ·
+  <a href="https://bear.babudiu.com/en/"><strong>Website</strong></a> ·
+  <a href="#build-from-source">Build from source</a> ·
   <a href="#script-notifications">Script notifications</a> ·
   <a href="https://github.com/iuxt/Bear/releases">Releases</a> ·
   <a href="README_zh.md">中文文档</a>
@@ -32,13 +33,13 @@
 ## Features
 
 - **Menu Bar Resident** — runs in background, always accessible from menu bar
-- **Flexible Scheduling** — date, time, repeat cycle with intuitive UI (like Reminders)
+- **Flexible Scheduling** — run a script once, at regular intervals, or on a cron schedule
 - **Script Execution** — inline scripts or local files (.sh, .py, .rb, .js)
 - **Execution Logs** — stdout/stderr capture, exit codes, duration tracking
-- **Background Programs** — start, stop, and supervise long-running commands with auto-start, restart policies, file output, and size-based log rotation
+- **Background Programs** — start processes at login, restart them on exit, and rotate logs by size
 - **Notifications** — macOS system notifications on success/failure (per task)
 - **Crontab Import** — import from system crontab with one click
-- **i18n** — English & Simplified Chinese, switchable in-app
+- **Languages** — follow the system language or choose from 11 options in the app
 - **macOS 26 Ready** — liquid glass effects on supported systems
 
 ## User guide

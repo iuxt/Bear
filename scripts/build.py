@@ -26,7 +26,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 VERSION_SCRIPT = ROOT / "scripts/version.py"
 DEFAULT_IMAGE = "registry.cn-hangzhou.aliyuncs.com/iuxt/bear"
-SITE_BASE = "https://iuxt.github.io/Bear/"
+SITE_BASE = "https://bear.babudiu.com/"
 SITE_OUTPUT = ROOT / "website/public"
 INSTALL_ROOT = Path("/Applications")
 BUNDLE_ID = "iuxt.bear"
@@ -411,6 +411,7 @@ class Page(HTMLParser):
 
 def check_website():
     errors = []
+    base = urlsplit(SITE_BASE)
     for name in ('index.html', 'en/index.html', '404.html', 'guide/index.html', 'icon.png', 'sitemap.xml', 'robots.txt'):
         if not (SITE_OUTPUT / name).is_file():
             errors.append(f'Missing output: {name}')
@@ -422,12 +423,12 @@ def check_website():
         source_url = urljoin(SITE_BASE, source.relative_to(SITE_OUTPUT).as_posix())
         for link in page.links:
             target = urlsplit(urljoin(source_url, link))
-            if target.netloc != 'iuxt.github.io':
+            if target.netloc != base.netloc:
                 continue
-            if not target.path.startswith('/Bear/'):
+            if not target.path.startswith(base.path):
                 errors.append(f'{source.name}: link escapes project path: {link}')
                 continue
-            local = SITE_OUTPUT / unquote(target.path.removeprefix('/Bear/'))
+            local = SITE_OUTPUT / unquote(target.path.removeprefix(base.path)).lstrip('/')
             if local.is_dir():
                 local /= 'index.html'
             if not local.is_file():

@@ -4,11 +4,11 @@
   <img src="docs/icon.png" width="128" height="128" alt="Bear Icon">
 </p>
 
-<h3 align="center">Bear 定时任务</h3>
+<h3 align="center">Bear</h3>
 
 <p align="center">
-  <strong>macOS 原生定时任务管理应用</strong><br>
-  无需 crontab，无需 launchd，交给 Bear。
+  <strong>在 macOS 上定时运行脚本、管理后台进程</strong><br>
+  手动或按计划运行命令，随时查看执行日志，任务失败时收到系统通知。
 </p>
 
 <p align="center">
@@ -17,7 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="#从源码构建"><strong>从源码构建</strong></a> ·
+  <a href="https://bear.babudiu.com/"><strong>官网</strong></a> ·
+  <a href="#从源码构建">从源码构建</a> ·
   <a href="#脚本通知">脚本通知</a> ·
   <a href="https://github.com/iuxt/Bear/releases">发布记录</a> ·
   <a href="README.md">English</a>
@@ -32,13 +33,13 @@
 ## 功能特色
 
 - **菜单栏常驻** — 后台静默运行，菜单栏随时访问
-- **灵活调度** — 日期、时间、重复周期，类似提醒事项的直观设置
+- **灵活调度** — 指定时间运行一次，或按固定间隔、Cron 表达式重复执行
 - **脚本执行** — 内联脚本或本地文件（.sh、.py、.rb、.js）
 - **执行日志** — 捕获 stdout/stderr、退出码、执行耗时
-- **后台程序管理** — 启停和重启长驻命令，支持随应用启动、异常自动拉起、stdout/stderr 文件输出与按大小轮转
+- **后台程序管理** — 支持登录时启动、退出后自动重启和按文件大小轮转日志
 - **系统通知** — 任务成功或失败时推送 macOS 原生通知（支持按任务配置）
 - **Crontab 导入** — 一键导入系统 crontab 任务
-- **中英双语** — 支持中英文界面，App 内一键切换
+- **多语言界面** — 可跟随系统语言，也可在应用内选择简体中文、繁体中文、英语等 11 种语言
 - **支持 macOS 26** — 液态玻璃视觉特效，旧系统优雅降级
 
 ## 使用指南
