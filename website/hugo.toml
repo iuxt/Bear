@@ -23,6 +23,12 @@ download = 'https://github.com/iuxt/Bear/releases'
 
 [module]
 [[module.mounts]]
+source = 'assets'
+target = 'assets'
+[[module.mounts]]
+source = '../docs/screenshots'
+target = 'assets/screenshots'
+[[module.mounts]]
 source = 'static'
 target = 'static'
 [[module.mounts]]

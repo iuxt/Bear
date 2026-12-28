@@ -18,6 +18,7 @@ COPY VERSION .
 COPY website/ website/
 COPY docs/guide/ docs/guide/
 COPY docs/icon.png docs/icon.png
+COPY docs/screenshots/ docs/screenshots/
 ARG VERSION
 RUN test "$(tr -d '\r' < VERSION)" = "$VERSION" \
     && hugo --source website --baseURL / --destination /site --gc --minify --panicOnWarning

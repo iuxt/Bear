@@ -27,7 +27,7 @@
 ---
 
 <p align="center">
-  <img src="docs/preview.png" width="800" alt="Bear interface preview">
+  <a href="docs/screenshots/en.png"><img src="docs/screenshots/en.png" width="900" alt="Bear showing the daily project backup schedule, script, recent runs, and output"></a>
 </p>
 
 ## Features

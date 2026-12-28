@@ -9,3 +9,5 @@ website/.hugo_build.lock
 !docs/guide/
 !docs/guide/**
 !docs/icon.png
+!docs/screenshots/
+!docs/screenshots/**

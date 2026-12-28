@@ -44,9 +44,10 @@ to skip the version consistency check.
 - `website/assets/js/site.js`: installation-command copy button.
 - `website/hugo.toml`: languages, site URL, and existing documentation mounts.
 
-The homepage illustration is an HTML/CSS product concept with labeled sample
-tasks, not an app screenshot. The original app icon and multilingual guide are
-mounted from `docs/icon.png` and `docs/guide/`, preserving `/guide/` URLs.
+The homepage and both READMEs share the macOS window captures in
+`docs/screenshots/zh.png` and `docs/screenshots/en.png`. Use sample tasks
+and check scripts, paths, and output for private details before publishing.
+Hugo also mounts `docs/icon.png` and `docs/guide/`, preserving `/guide/` URLs.
 
 ## Deployment
 
@@ -55,7 +56,7 @@ Set the custom domain to `bear.babudiu.com` and point its DNS-only CNAME
 record to `iuxt.github.io`. Enable **Enforce HTTPS** once the certificate is ready.
 
 `.github/workflows/pages.yml` builds and deploys when website sources, the
-guide, icon, workflow, or `VERSION` changes on `main`. Pull requests build
+guide, screenshots, icon, workflow, or `VERSION` changes on `main`. Pull requests build
 and check the site without publishing.
 
 You can also run the workflow manually from GitHub Actions.

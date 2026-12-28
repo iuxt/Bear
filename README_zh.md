@@ -27,7 +27,7 @@
 ---
 
 <p align="center">
-  <img src="docs/preview.png" width="800" alt="Bear 界面示意图">
+  <a href="docs/screenshots/zh.png"><img src="docs/screenshots/zh.png" width="900" alt="Bear 主窗口中的项目备份任务、每日调度配置、脚本和执行记录"></a>
 </p>
 
 ## 功能特色
