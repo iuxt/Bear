@@ -181,7 +181,7 @@ def build_macos_binary(build_dir, arch, env):
 
 
 def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, identity=None, env=None,
-                    thin_builds=None):
+                    thin_builds=None, development=False):
     if arch == "universal":
         # Reuse this release's verified slices before signing. SwiftPM resources
         # are shared and Sparkle ships as a Universal framework.
@@ -192,7 +192,9 @@ def build_macos_app(bundle, build_dir, version, build_number, *, arch=None, iden
     package_app(bundle, binary_dir, version, build_number, sparkle, arch, thin_builds)
 
     # Sign nested code inside out, preserving the downloader's sandbox entitlements.
-    signing_options = ("--options", "runtime", "--timestamp") if identity else ()
+    signing_options = ()
+    if identity:
+        signing_options = ("--timestamp=none",) if development else ("--options", "runtime", "--timestamp")
     sign = ("codesign", "--force", *signing_options, "--sign", identity or "-")
     framework = bundle / "Contents/Frameworks/Sparkle.framework"
     helpers = framework / "Versions/Current"
@@ -271,16 +273,44 @@ def macos_build_number():
     return datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
 
 
-def macos_install(version):
+def local_signing_identity():
+    identity = os.environ.get("BEAR_LOCAL_SIGN_IDENTITY")
+    if identity is None:
+        try:
+            identity = (ROOT / ".dev-build/signing-identity").read_text()
+        except FileNotFoundError:
+            return None
+    identity = identity.strip()
+    if not identity or identity == "-":
+        raise ValueError("Specify a local signing identity or remove the setting for ad-hoc signing")
+    return identity
+
+
+def macos_local(version, *, dmg=False):
     if sys.platform != "darwin":
-        raise ValueError("Installing Bear requires macOS and Xcode")
-    with tempfile.TemporaryDirectory(prefix="bear-install-") as temporary:
+        raise ValueError("Building Bear requires macOS and Xcode")
+    identity = local_signing_identity()
+    if dmg and not identity:
+        raise ValueError("Set BEAR_LOCAL_SIGN_IDENTITY or .dev-build/signing-identity to sign a local DMG")
+    with tempfile.TemporaryDirectory(prefix="bear-local-") as temporary:
         work = Path(temporary)
         scratch = work / "tmp"
         scratch.mkdir()
         env = {**os.environ, "TMPDIR": str(scratch)}
-        bundle = work / "Bear.app"
-        build_macos_app(bundle, work / "build", version, macos_build_number(), env=env)
+        bundle = work / "source" / "Bear.app"
+        build_macos_app(bundle, work / "build", version, macos_build_number(),
+                        env=env, identity=identity, development=True)
+        if dmg:
+            volume = f"Bear {version}"
+            image = work / f"Bear-{version}-{os.uname().machine}-local.dmg"
+            create_dmg(bundle, image, volume)
+            run("codesign", "--force", "--timestamp=none", "--sign", identity, image)
+            run("codesign", "--verify", "--strict", image)
+            verify_dmg(image, volume)
+            output_dir = ROOT / ".dev-build"
+            output_dir.mkdir(exist_ok=True)
+            print(image.replace(output_dir / image.name))
+            return
         destination = install_app(bundle)
     run("open", destination)
     print(f"Installed and opened {destination}")
@@ -316,10 +346,17 @@ def notarize(artifact, staple_target, auth, *assessment):
     run("spctl", "--assess", *assessment, staple_target)
 
 
-def macos_release(version, ad_hoc):
+def macos_release(version, ad_hoc, *, development=False):
     if sys.platform != "darwin":
         raise ValueError("macOS release builds require macOS and Xcode")
-    identity, auth = (None, []) if ad_hoc else signing_credentials()
+    if development:
+        identity, auth = local_signing_identity(), []
+        if not identity:
+            raise ValueError("Development signing requires a configured signing identity")
+    elif ad_hoc:
+        identity, auth = None, []
+    else:
+        identity, auth = signing_credentials()
     build_number = macos_build_number()
     release_dir = ROOT / ".release"
     release_dir.mkdir(exist_ok=True)
@@ -333,8 +370,8 @@ def macos_release(version, ad_hoc):
             bundle = staging / arch / "Bear.app"
             thin_builds[arch] = build_macos_app(
                 bundle, release_dir / arch / "build", version, build_number,
-                arch=arch, identity=identity, thin_builds=thin_builds)
-            if identity:
+                arch=arch, identity=identity, thin_builds=thin_builds, development=development)
+            if auth:
                 archive = staging / f"notarization-{arch}.zip"
                 run("ditto", "-c", "-k", "--keepParent", bundle, archive)
                 notarize(archive, bundle, auth, "--type", "execute", "--verbose=2")
@@ -342,7 +379,10 @@ def macos_release(version, ad_hoc):
             dmg = staging / f"Bear-{version}-{arch}.dmg"
             create_dmg(bundle, dmg, volume)
             if identity:
-                run("codesign", "--force", "--timestamp", "--sign", identity, dmg)
+                timestamp = "--timestamp=none" if development else "--timestamp"
+                run("codesign", "--force", timestamp, "--sign", identity, dmg)
+                run("codesign", "--verify", "--strict", dmg)
+            if auth:
                 notarize(dmg, dmg, auth, "--type", "open", "--context", "context:primary-signature", "--verbose=2")
             verify_dmg(dmg, volume)
             images.append(dmg.name)
@@ -447,17 +487,20 @@ def main():
     modes.add_argument("--sparkle-appcasts", action="store_true",
                        help="sign the release DMGs and feeds with a Sparkle key from stdin")
     modes.add_argument("--install-macos", action="store_true", help="build, install, and open Bear on this Mac")
+    modes.add_argument("--local-dmg", action="store_true", help="create a locally signed DMG without installing")
     modes.add_argument("--check-website", action="store_true", help="validate the generated Hugo website")
     parser.add_argument("--push", action="store_true", help="push the website image to the registry")
     parser.add_argument("--platform", metavar="LIST", help="comma-separated Docker target platforms")
     parser.add_argument("--image-prefix", metavar="P", default=DEFAULT_IMAGE,
                         help=f"image repository without a tag (default: {DEFAULT_IMAGE})")
     parser.add_argument("--no-check", action="store_true", help="skip version consistency checks")
-    parser.add_argument("--ad-hoc", action="store_true", help="use ad-hoc signing for macOS release artifacts")
+    signing = parser.add_mutually_exclusive_group()
+    signing.add_argument("--development", action="store_true", help="sign macOS DMGs for development without notarization")
+    signing.add_argument("--ad-hoc", action="store_true", help="use ad-hoc signing for macOS release artifacts")
     args = parser.parse_args()
-    if args.ad_hoc and not args.macos_release:
-        parser.error("--ad-hoc requires --macos-release")
-    if (args.macos_release or args.sparkle_appcasts or args.install_macos or args.check_website) and (
+    if (args.ad_hoc or args.development) and not args.macos_release:
+        parser.error("--ad-hoc and --development require --macos-release")
+    if (args.macos_release or args.sparkle_appcasts or args.install_macos or args.local_dmg or args.check_website) and (
         args.push or args.platform is not None or args.image_prefix != DEFAULT_IMAGE
     ):
         parser.error("--push, --platform and --image-prefix apply to Docker builds")
@@ -467,11 +510,11 @@ def main():
         if args.check_website:
             check_website()
         elif args.macos_release:
-            macos_release(version, args.ad_hoc)
+            macos_release(version, args.ad_hoc, development=args.development)
         elif args.sparkle_appcasts:
             sparkle_appcasts(version)
-        elif args.install_macos:
-            macos_install(version)
+        elif args.install_macos or args.local_dmg:
+            macos_local(version, dmg=args.local_dmg)
         else:
             docker_build(version, args)
         return 0

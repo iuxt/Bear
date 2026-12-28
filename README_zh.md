@@ -99,6 +99,8 @@ Bear 会从日志中移除这行指令。每次运行最多发送 20 条脚本�
 
 新发布的标签和 DMG 文件名都使用 [`VERSION`](VERSION) 中的 `major.minor.patch` 版本号。
 
+使用 Apple Development 证书签名的版本在更新时保持相同的签名身份。这些版本未经 Apple 公证，可能被 macOS 拦截。
+
 标记为 **Signed & Notarized** 的 Release 使用 Developer ID 签名并经过 Apple 公证，
 拖入“应用程序”后可直接打开。没有 Apple Developer 证书的 ad-hoc 版本首次打开时可能需要
 **右键点击 Bear.app → 打开 → 打开**，或执行：
@@ -124,6 +126,10 @@ cd Bear
 构建需要安装包含 macOS 26 或更高版本 SDK 的 Xcode 或 Command Line Tools。应用仍支持 macOS 14 及以上版本。
 
 脚本会构建本机架构的 Release 版本，退出正在运行的 Bear，安装到 `/Applications/Bear.app`，清理临时文件并自动启动。安装目录不可写时会请求管理员密码。
+
+要让本地构建沿用同一签名身份，运行 `security find-identity -v -p codesigning`，把所选 Apple Development 证书的 40 位指纹单独写入 `.dev-build/signing-identity`（先用 `mkdir -p .dev-build` 创建目录）。该文件不纳入版本控制。环境变量 `BEAR_LOCAL_SIGN_IDENTITY` 可覆盖此设置。未配置时，`./build.sh` 使用临时签名。首次切换签名后可能需要重新授权。
+
+配置好证书后，运行 `python3 scripts/build.py --local-dmg` 可在 `.dev-build/` 下生成本机架构的签名 DMG，保留当前安装和运行的 Bear。此安装包仅用于本地开发，未经公证。
 
 ## 官网开发
 

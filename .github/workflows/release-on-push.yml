@@ -7,6 +7,10 @@ on:
     paths: [VERSION]
   workflow_dispatch:
     inputs:
+      verify_only:
+        description: Build and verify signed DMGs without creating tags or publishing
+        type: boolean
+        default: false
       use_intel_runner:
         description: Use an Intel runner if macOS arm64 runners are at capacity
         type: boolean
@@ -23,6 +27,7 @@ concurrency:
 
 jobs:
   release:
+    environment: bear-signing
     # Floating controls use the macOS 26 SwiftUI glass APIs. The deployment
     # target remains macOS 14, but compiling that guarded code requires SDK 26.
     runs-on: ${{ inputs.use_intel_runner && 'macos-26-intel' || 'macos-26' }}
@@ -68,6 +73,7 @@ jobs:
           python3 -m unittest discover -s scripts -v
 
       - name: Run Swift tests in parallel and serially
+        if: ${{ !inputs.verify_only }}
         shell: bash
         run: |
           set -euo pipefail
@@ -88,55 +94,24 @@ jobs:
           exit "$status"
 
       - name: Preserve Swift test logs
-        if: always()
+        if: always() && !inputs.verify_only
         uses: actions/upload-artifact@v4
         with:
           name: swift-test-logs
           path: ${{ runner.temp }}/bear-tests-*.log
           if-no-files-found: ignore
 
-      - name: Select signing mode
-        shell: bash
+      - name: Prepare signing keychain
         env:
-          CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
-          NOTARY_APPLE_ID: ${{ secrets.APPLE_ID }}
-          NOTARY_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          NOTARY_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -n "$CERTIFICATE_BASE64" && -n "$CERTIFICATE_PASSWORD" && \
-                -n "$NOTARY_APPLE_ID" && -n "$NOTARY_TEAM_ID" && -n "$NOTARY_PASSWORD" ]]; then
-            echo "BEAR_SIGNING_MODE=signed" >> "$GITHUB_ENV"
-            echo "Developer ID credentials found; release will be signed and notarized."
-          else
-            echo "BEAR_SIGNING_MODE=adhoc" >> "$GITHUB_ENV"
-            echo "::warning::Developer ID/notarization credentials are incomplete. Publishing ad-hoc DMGs; users may need to approve them in Gatekeeper."
-          fi
-
-      - name: Import Developer ID certificate
-        if: env.BEAR_SIGNING_MODE == 'signed'
-        shell: bash
-        env:
-          CERTIFICATE_BASE64: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
-          CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          keychain="$RUNNER_TEMP/bear-signing.keychain-db"
-          certificate="$RUNNER_TEMP/bear-developer-id.p12"
-          keychain_password="$(uuidgen)"
-          printf '%s' "$CERTIFICATE_BASE64" | base64 --decode > "$certificate"
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          security import "$certificate" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
-          security list-keychains -d user -s "$keychain" login.keychain-db
-          rm -f "$certificate"
-
-          identity="$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)"
-          : "${identity:?Imported certificate does not contain a Developer ID Application identity}"
-          echo "DEVELOPER_ID_APPLICATION=$identity" >> "$GITHUB_ENV"
+          ID_P12: ${{ secrets.DEVELOPER_ID_CERTIFICATE_BASE64 }}
+          ID_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
+          DEV_P12: ${{ secrets.APPLE_DEVELOPMENT_CERTIFICATE_BASE64 }}
+          DEV_PASSWORD: ${{ secrets.APPLE_DEVELOPMENT_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          VERIFY_ONLY: ${{ inputs.verify_only || false }}
+        run: bash scripts/prepare_signing.sh
 
       - name: Build DMGs
         env:
@@ -147,12 +122,25 @@ jobs:
         run: |
           set -euo pipefail
           args=(--macos-release)
-          if [[ "$BEAR_SIGNING_MODE" == "adhoc" ]]; then
-            args+=(--ad-hoc)
-          fi
+          case "$BEAR_SIGNING_MODE" in
+            signed) ;;
+            development) args+=(--development) ;;
+            adhoc) args+=(--ad-hoc) ;;
+            *) exit 1 ;;
+          esac
           ./scripts/build.py "${args[@]}"
+          (cd .release && shasum -a 256 -c SHA256SUMS)
+
+      - name: Delete temporary signing keychain
+        if: always()
+        run: |
+          keychain="$RUNNER_TEMP/bear-signing.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            security delete-keychain "$keychain"
+          fi
 
       - name: Sign and verify Sparkle updates
+        if: ${{ !inputs.verify_only }}
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         shell: bash
@@ -162,6 +150,7 @@ jobs:
           printf '%s' "$SPARKLE_PRIVATE_KEY" | env -u SPARKLE_PRIVATE_KEY ./scripts/build.py --sparkle-appcasts
 
       - name: Publish GitHub Release
+        if: ${{ !inputs.verify_only }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash

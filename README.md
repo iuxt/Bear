@@ -100,6 +100,8 @@ Choose the matching `.dmg` from [Releases](https://github.com/iuxt/Bear/releases
 New release tags and DMG filenames use the `major.minor.patch` version in
 [`VERSION`](VERSION).
 
+Apple Development builds use a consistent signing identity across updates. They are not notarized, and Gatekeeper may block them.
+
 When a release is marked **Signed & Notarized**, drag Bear to Applications
 and open it normally. Ad-hoc releases built without an Apple Developer
 certificate may require **Right-click Bear.app → Open → Open**, or:
@@ -125,6 +127,10 @@ cd Bear
 Use Xcode or Command Line Tools with the macOS 26 SDK or newer. The app still runs on macOS 14 and later.
 
 The script builds a Release app for this Mac, quits the running Bear instance, installs the new app to `/Applications/Bear.app`, and launches it. It requests an administrator password if the installation directory is not writable.
+
+To keep a consistent signing identity across local builds, run `security find-identity -v -p codesigning` and copy the 40-character fingerprint of your Apple Development certificate into `.dev-build/signing-identity`. Create the directory with `mkdir -p .dev-build` first. Git ignores this file. The `BEAR_LOCAL_SIGN_IDENTITY` environment variable takes precedence. Without either setting, `./build.sh` uses ad hoc signing. Switching identities may require granting permissions again.
+
+Once configured, run `python3 scripts/build.py --local-dmg` to create a signed DMG for this Mac in `.dev-build/` while leaving the installed and running app untouched. This local development image is not notarized.
 
 ## Website development
 
