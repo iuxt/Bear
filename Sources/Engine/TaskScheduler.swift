@@ -61,7 +61,7 @@ final class TaskScheduler: ObservableObject {
         // SwiftData on macOS 26 rejects a forced unwrap even after a nil
         // check. A missing date must never match a future-date comparison.
         let descriptor = FetchDescriptor<ScheduledTask>(predicate: #Predicate {
-            ($0.isEnabled && !$0.isManualOnly && $0.nextRunAt == nil)
+            ($0.isEnabled && $0.kindRaw == "scheduled" && $0.nextRunAt == nil)
             || ($0.scheduleAnchorTimeZoneIdentifier ?? "") != ($0.timeZoneIdentifier ?? zone)
             || (!$0.hasDate && $0.hasTime && ($0.scheduledDate ?? now) > now)
         })
@@ -157,7 +157,7 @@ final class TaskScheduler: ObservableObject {
         let launchSweepFinished = hasFiredLaunchTasks
         let noDueDate = Date.distantFuture
         let due = FetchDescriptor<ScheduledTask>(predicate: #Predicate {
-            $0.isEnabled && (launchSweepFinished || !$0.runOnLaunch)
+            $0.isEnabled && $0.kindRaw == "scheduled" && (launchSweepFinished || !$0.runOnLaunch)
                 && ($0.nextRunAt ?? noDueDate) <= now
         })
         do {
@@ -175,7 +175,7 @@ final class TaskScheduler: ObservableObject {
         for task in batch {
             // The user may edit or delete a task while an earlier group starts.
             guard task.modelContext === modelContext, !task.isDeleted,
-                  task.isEnabled, hasFiredLaunchTasks || !task.runOnLaunch,
+                  task.isEnabled, task.kind == .scheduled, hasFiredLaunchTasks || !task.runOnLaunch,
                   let nextRun = task.nextRunAt, nextRun <= now else { continue }
             if now.timeIntervalSince(nextRun) <= 60 || task.runMissedExecution {
                 fireTask(task)
@@ -217,7 +217,7 @@ final class TaskScheduler: ObservableObject {
         let launchSweepFinished = hasFiredLaunchTasks
         var future = FetchDescriptor<ScheduledTask>(
             predicate: #Predicate {
-                $0.isEnabled && (launchSweepFinished || !$0.runOnLaunch)
+                $0.isEnabled && $0.kindRaw == "scheduled" && (launchSweepFinished || !$0.runOnLaunch)
                     && ($0.nextRunAt ?? now) > now
             },
             sortBy: [SortDescriptor(\ScheduledTask.nextRunAt)]
@@ -313,7 +313,7 @@ final class TaskScheduler: ObservableObject {
         }
 
         let descriptor = FetchDescriptor<ScheduledTask>(
-            predicate: #Predicate { $0.isEnabled && $0.runOnLaunch && !$0.isManualOnly }
+            predicate: #Predicate { $0.isEnabled && $0.runOnLaunch && $0.kindRaw == "scheduled" }
         )
         guard let tasks = try? modelContext.fetch(descriptor) else { return }
 
@@ -333,7 +333,7 @@ final class TaskScheduler: ObservableObject {
               isLaunchAtLoginEnabled() else { return }
         let descriptor = FetchDescriptor<ScheduledTask>(
             predicate: #Predicate {
-                $0.isEnabled && $0.isBackgroundService && $0.serviceAutoStart
+                $0.isEnabled && $0.kindRaw == "service" && $0.serviceAutoStart
             }
         )
         guard let services = try? modelContext.fetch(descriptor) else { return }

@@ -13,7 +13,7 @@ enum TaskLogFiles {
         let descriptor = FetchDescriptor<ExecutionLog>(predicate: #Predicate {
             !$0.outputFileDeleted && $0.statusRaw != "running"
                 && (repairExistingPaths || $0.outputFilePath == nil)
-                && $0.task?.isManualOnly == false && $0.task?.isBackgroundService == false
+                && $0.task?.kindRaw == "scheduled"
         })
         // Snapshot only identities. A live, offset-based fetch would skip
         // rows as we fill in missing paths. Re-fetch each batch so a clear or

@@ -34,33 +34,18 @@ struct BearApp: App {
     static let _storeURL: URL = _storeResolution.url
 
     static let _sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            ScheduledTask.self,
-            ExecutionLog.self,
-        ])
         let storeURL = _storeURL
-
-        // Flush any WAL left by previous versions into the main store and switch the
-        // file to DELETE journal mode. Runs before ModelContainer opens so SQLite
-        // will honor the mode change. Any crash/kill between here and the next launch
-        // can no longer strand data in a -wal sidecar.
-        if !_storeResolution.requiresRecovery { StoreHardener.hardenStore(at: storeURL) }
-
-        let modelConfiguration = ModelConfiguration(
-            schema: schema,
-            url: storeURL,
-            allowsSave: true
-        )
-
         do {
             guard !_storeResolution.requiresRecovery else {
                 throw CocoaError(.fileReadUnknown)
             }
-            return try ModelContainer(for: schema, configurations: [modelConfiguration])
+            StoreHardener.hardenStore(at: storeURL)
+            return try BearStore.open(at: storeURL)
         } catch {
             // Preserve the on-disk store. Recovery requires an explicit record import.
             NSLog("⚠️ ModelContainer failed: \(error). Falling back to in-memory; on-disk files left untouched at \(storeURL.path)")
             _needsRecovery = true
+            let schema = Schema(versionedSchema: BearSchemaV2.self)
             let fallbackConfig = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
             do {
                 return try ModelContainer(for: schema, configurations: [fallbackConfig])
@@ -311,7 +296,7 @@ struct BearApp: App {
         // The welcome task is an example the user can run explicitly. It must
         // never begin a noisy every-minute schedule merely because the app was
         // installed or relaunched.
-        task.isManualOnly = true
+        task.kind = .manual
         context.insert(task)
         // Only mark the seed as done if we actually persisted it, otherwise a transient
         // save failure would prevent the welcome task from ever appearing.

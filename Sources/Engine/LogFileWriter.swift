@@ -21,6 +21,7 @@ final class LogFileWriter: @unchecked Sendable {
     private var didReachLimit = false
     private var failed = false
     private var closed = false
+    var hasCompleteFile: Bool { queue.sync { closed && !failed && !didReachLimit } }
     var writeFailed: Bool { queue.sync { failed } }
     private var currentBytes: Int64
     enum Stream { case stdout, stderr }

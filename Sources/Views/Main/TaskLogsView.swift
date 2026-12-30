@@ -220,28 +220,14 @@ private struct TaskLogHistory: View {
 
 private struct LogDetailContent: View {
     let log: ExecutionLog
-    @ObservedObject private var liveOutput = LiveOutputManager.shared
-
-    private var isLive: Bool {
-        guard log.status == .running, let taskId = log.task?.id else { return false }
-        return liveOutput.isTracking(taskId)
-    }
-
-    private var currentStdout: String? {
-        if isLive, let taskId = log.task?.id {
-            return liveOutput.stdout(for: taskId)
-        }
-        return log.stdout
-    }
-
-    private var currentStderr: String? {
-        if isLive, let taskId = log.task?.id {
-            return liveOutput.stderr(for: taskId)
-        }
-        return log.stderr
-    }
 
     var body: some View {
+        WithLogOutput(log: log, live: true) { output, _ in
+            detail(output)
+        }
+    }
+
+    private func detail(_ output: StoredLogOutput) -> some View {
         // Same layout rule as LogDetailView: metadata takes what it needs,
         // the output pane absorbs the remaining height (issue #42).
         VStack(alignment: .leading, spacing: 0) {
@@ -285,13 +271,13 @@ private struct LogDetailContent: View {
                     TimeoutNoticeView(timeoutSeconds: log.task?.timeoutSeconds)
                 }
 
-                if log.status == .failure, SudoTTYFailure.matches(stderr: log.stderr) {
+                if log.status == .failure, SudoTTYFailure.matches(stderr: output.stderr) {
                     SudoNoticeView()
                 }
             }
             .padding()
 
-            let combined = [currentStdout, currentStderr]
+            let combined = [output.stdout, output.stderr]
                 .compactMap { $0?.isEmpty == false ? $0 : nil }
                 .joined(separator: "\n")
             if !combined.isEmpty {

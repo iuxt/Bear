@@ -9,7 +9,7 @@ enum StoreRecovery {
     static func restore(_ archive: RecordArchive, to storeURL: URL, logRoot: URL? = nil) throws {
         try withStaging(at: storeURL) { staging in
             let source = staging.appendingPathComponent("source.store")
-            let schema = Schema([ScheduledTask.self, ExecutionLog.self])
+            let schema = Schema(versionedSchema: BearSchemaV2.self)
             let configuration = ModelConfiguration(schema: schema, url: source)
             let container = try ModelContainer(for: schema, configurations: [configuration])
             let context = ModelContext(container)
@@ -21,26 +21,71 @@ enum StoreRecovery {
         }
     }
 
+    // Another instance may save while the staged migration is running.
+    // Ignore the shared-memory index, which even a reader can update.
+    private struct FileRevision: Equatable {
+        let inode: ino_t
+        let size: off_t
+        let seconds: Int
+        let nanoseconds: Int
+
+        init?(path: String, optionalWAL: Bool = false) throws {
+            var info = stat()
+            guard lstat(path, &info) == 0 else {
+                if optionalWAL && errno == ENOENT { return nil }
+                throw CocoaError(.fileReadUnknown)
+            }
+            guard info.st_mode & S_IFMT == S_IFREG else { throw CocoaError(.fileReadUnknown) }
+            if optionalWAL && info.st_size == 0 { return nil }
+            inode = info.st_ino
+            size = info.st_size
+            seconds = info.st_mtimespec.tv_sec
+            nanoseconds = info.st_mtimespec.tv_nsec
+        }
+    }
+
+    static func replaceStore(at url: URL, upgrade: (URL) throws -> ModelContainer) throws {
+        try withStaging(at: url) { staging in
+            let copy = staging.appendingPathComponent("upgrade.store")
+            let ready = staging.appendingPathComponent("ready.store")
+            let main = try FileRevision(path: url.path)
+            let wal = try FileRevision(path: url.path + "-wal", optionalWAL: true)
+            try snapshot(from: url, to: copy)
+            let container = try upgrade(copy)
+            try withExtendedLifetime(container) { try snapshot(from: copy, to: ready) }
+            try install(ready, at: url, staging: staging) {
+                guard try FileRevision(path: url.path) == main,
+                      try FileRevision(path: url.path + "-wal", optionalWAL: true) == wal else {
+                    throw RecoveryError.sourceChanged
+                }
+            }
+        }
+    }
+
     private static func withStaging(at storeURL: URL, body: (URL) throws -> Void) throws {
         let fm = FileManager.default
         let parent = storeURL.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         let staging = parent.appendingPathComponent(".bear-recovery-\(UUID().uuidString)")
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? fm.removeItem(at: staging) }
         try body(staging)
     }
 
-    private static func install(_ ready: URL, at storeURL: URL, staging: URL) throws {
+    private static func install(_ ready: URL, at storeURL: URL, staging: URL,
+                                validateSource: () throws -> Void = {}) throws {
+        try validateSource()
         let fm = FileManager.default
         let originals = storeURL.deletingLastPathComponent()
             .appendingPathComponent("recovery-original-\(UUID().uuidString)")
-        try fm.createDirectory(at: originals, withIntermediateDirectories: true)
+        try fm.createDirectory(at: originals, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         let files = ["", "-wal", "-shm"].map { URL(fileURLWithPath: storeURL.path + $0) }
         // All preservation copies must succeed before changing any live path.
         for file in files where fm.fileExists(atPath: file.path) {
             try fm.copyItem(at: file, to: originals.appendingPathComponent(file.lastPathComponent))
         }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: ready.path)
+        try validateSource()
         var moved: [URL] = []
         do {
             for file in files.dropFirst() where fm.fileExists(atPath: file.path) {
@@ -97,11 +142,13 @@ enum StoreRecovery {
         }
     }
 
-    enum RecoveryError: Error, LocalizedError {
+    enum RecoveryError: Error, LocalizedError, Equatable {
+        case sourceChanged
         case snapshotFailed
         case rollbackFailed(URL)
         var errorDescription: String? {
             switch self {
+            case .sourceChanged: "The database changed during migration. Quit other Bear instances and reopen Bear."
             case .snapshotFailed: "Unable to create a valid Bear recovery database."
             case .rollbackFailed(let url): "Rollback failed. Original database files are preserved at \(url.path)."
             }

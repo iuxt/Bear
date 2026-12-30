@@ -4,28 +4,14 @@ import BearCore
 
 struct LogDetailView: View {
     let log: ExecutionLog
-    @ObservedObject private var liveOutput = LiveOutputManager.shared
-
-    private var isLive: Bool {
-        guard log.status == .running, let taskId = log.task?.id else { return false }
-        return liveOutput.isTracking(taskId)
-    }
-
-    private var currentStdout: String? {
-        if isLive, let taskId = log.task?.id {
-            return liveOutput.stdout(for: taskId)
-        }
-        return log.stdout
-    }
-
-    private var currentStderr: String? {
-        if isLive, let taskId = log.task?.id {
-            return liveOutput.stderr(for: taskId)
-        }
-        return log.stderr
-    }
 
     var body: some View {
+        WithLogOutput(log: log, live: true) { output, _ in
+            detail(output)
+        }
+    }
+
+    private func detail(_ output: StoredLogOutput) -> some View {
         // The output pane takes the leftover height instead of sitting in a
         // page-wide ScrollView: a tall window should show more log lines, not
         // a taller blank area under a fixed-height box. The metadata above it
@@ -93,7 +79,7 @@ struct LogDetailView: View {
                     TimeoutNoticeView(timeoutSeconds: log.task?.timeoutSeconds)
                 }
 
-                if log.status == .failure, SudoTTYFailure.matches(stderr: log.stderr) {
+                if log.status == .failure, SudoTTYFailure.matches(stderr: output.stderr) {
                     SudoNoticeView()
                 }
 
@@ -114,7 +100,7 @@ struct LogDetailView: View {
             .padding(20)
 
             // Combined output (terminal-like). Color reflects run status.
-            let combined = [currentStdout, currentStderr]
+            let combined = [output.stdout, output.stderr]
                 .compactMap { $0?.isEmpty == false ? $0 : nil }
                 .joined(separator: "\n")
             if !combined.isEmpty {
@@ -139,6 +125,42 @@ struct LogDetailView: View {
             Text(value)
                 .font(.subheadline)
                 .fontWeight(.medium)
+        }
+    }
+}
+
+/// Share the same verified streams across both log sheets and the last-output
+/// card. Keep the preview visible while loading, but defer copying until ready.
+struct WithLogOutput<Content: View>: View {
+    let log: ExecutionLog?
+    var live = false
+    @ViewBuilder let content: (StoredLogOutput, Bool) -> Content
+    @ObservedObject private var liveOutput = LiveOutputManager.shared
+
+    private struct Request: Equatable {
+        let id: UUID
+        let path: String
+        let ranges: Data
+    }
+
+    @State private var loaded: (request: Request, output: StoredLogOutput)?
+
+    var body: some View {
+        if live, let log, log.status == .running, let id = log.task?.id, liveOutput.isTracking(id) {
+            content(StoredLogOutput(stdout: liveOutput.stdout(for: id), stderr: liveOutput.stderr(for: id)), false)
+        } else if let log, !log.outputFileDeleted, let path = log.outputFilePath, let ranges = log.outputFileRanges {
+            let request = Request(id: log.id, path: path, ranges: ranges)
+            let preview = StoredLogOutput(log)
+            let ready = loaded?.request == request ? loaded?.output : nil
+            content(ready ?? preview, ready == nil)
+                .task(id: request) {
+                    let output = await Task.detached(priority: .userInitiated) {
+                        preview.resolved(at: path)
+                    }.value
+                    if !Task.isCancelled { loaded = (request, output) }
+                }
+        } else {
+            content(log.map(StoredLogOutput.init) ?? StoredLogOutput(stdout: nil, stderr: nil), false)
         }
     }
 }

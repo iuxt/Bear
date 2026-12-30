@@ -141,8 +141,7 @@ extension RecordArchive {
             task.notifyOnlyWhenOutput = notifyOnlyWhenOutput
             task.notificationTemplateEnabled = notificationTemplateEnabled ?? false
             task.notificationTemplate = notificationTemplate ?? ""
-            task.isBackgroundService = isBackgroundService ?? false
-            task.isManualOnly = isManualOnly || task.isBackgroundService
+            task.kind = TaskKind(manual: isManualOnly, service: isBackgroundService ?? false)
             task.serviceAutoStart = serviceAutoStart
             task.serviceRestartPolicyRaw = serviceRestartPolicy
             task.serviceRestartDelaySeconds = max(1, serviceRestartDelaySeconds)

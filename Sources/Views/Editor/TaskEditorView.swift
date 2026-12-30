@@ -51,8 +51,9 @@ struct TaskEditorView: View {
     @State private var isEnabled = true
 
     // Schedule
-    @State private var isManualOnly = false
-    @State private var isBackgroundService = false
+    @State private var taskKind: TaskKind = .scheduled
+    private var isManualOnly: Bool { taskKind != .scheduled }
+    private var isBackgroundService: Bool { taskKind == .service }
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @State private var serviceAutoStart = ServiceAutoStartDraft()
     @State private var serviceRestartPolicy: ServiceRestartPolicy = .onFailure
@@ -146,19 +147,6 @@ struct TaskEditorView: View {
     private enum RepeatChoice: Hashable {
         case repeats(RepeatType)
         case cron
-    }
-
-    private enum TaskMode: Hashable {
-        case scheduled, manual
-    }
-
-    private var taskMode: Binding<TaskMode> {
-        Binding(
-            get: { isManualOnly ? .manual : .scheduled },
-            set: { mode in
-                isManualOnly = mode == .manual
-            }
-        )
     }
 
     private var repeatChoice: Binding<RepeatChoice> {
@@ -291,11 +279,11 @@ struct TaskEditorView: View {
     private var scheduleTab: some View {
         Form {
             Section {
-                Picker(L10n.tr("task.mode"), selection: taskMode) {
+                Picker(L10n.tr("task.mode"), selection: $taskKind) {
                     Label(L10n.tr("task.mode.scheduled"), systemImage: "calendar.badge.clock")
-                        .tag(TaskMode.scheduled)
+                        .tag(TaskKind.scheduled)
                     Label(L10n.tr("task.mode.manual"), systemImage: "hand.tap")
-                        .tag(TaskMode.manual)
+                        .tag(TaskKind.manual)
                 }
                 .pickerStyle(.segmented)
             } header: {
@@ -987,8 +975,7 @@ struct TaskEditorView: View {
         // Reset to defaults for new task
         name = ""
         isEnabled = true
-        isBackgroundService = editorState.creationKind == .background
-        isManualOnly = isBackgroundService
+        taskKind = editorState.creationKind == .background ? .service : .scheduled
         serviceAutoStart = ServiceAutoStartDraft()
         serviceRestartPolicy = .onFailure
         serviceRestartDelaySeconds = 3
@@ -1057,8 +1044,7 @@ struct TaskEditorView: View {
         customIntervalUnit = task.customIntervalUnit
         runMissedExecution = task.runMissedExecution
         runOnLaunch = task.runOnLaunch
-        isManualOnly = task.isManualOnly
-        isBackgroundService = task.isBackgroundService
+        taskKind = task.kind
         if isBackgroundService { launchAtLogin.refresh() }
         serviceRestartPolicy = task.serviceRestartPolicy
         serviceRestartDelaySeconds = task.serviceRestartDelaySeconds
@@ -1163,7 +1149,7 @@ struct TaskEditorView: View {
         target.isEnabled = isBackgroundService ? (serviceAutoStart.choice != nil || (task?.isEnabled ?? true)) : isEnabled
         target.updatedAt = Date()
 
-        target.isBackgroundService = isBackgroundService
+        target.kind = taskKind
         target.serviceAutoStart = serviceAutoStart.preference(for: task)
         target.serviceRestartPolicy = serviceRestartPolicy
         target.serviceRestartDelaySeconds = max(1, serviceRestartDelaySeconds)

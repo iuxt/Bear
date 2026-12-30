@@ -60,7 +60,10 @@ public enum TriggerType: String, Codable, Sendable {
 
 @Model
 public final class ExecutionLog {
-    public var id: UUID = UUID()
+    @available(macOS 15, *)
+    #Index<ExecutionLog>([\.task, \.startedAt, \.id], [\.startedAt, \.id], [\.statusRaw, \.startedAt, \.id])
+
+    @Attribute(.unique) public var id: UUID = UUID()
     // Deleting a log never deletes its task. The task's inverse still cascades
     // when the task itself is removed.
     @Relationship(deleteRule: .noAction, minimumModelCount: 0, maximumModelCount: 1)
@@ -77,6 +80,8 @@ public final class ExecutionLog {
     public var outputFilePath: String? = nil
     /// A user cleared this run's file. History backfill must not recreate it.
     public var outputFileDeleted: Bool = false
+    /// Verified byte ranges for large streams whose tails are cached in stdout/stderr.
+    public var outputFileRanges: Data?
 
     /// PID of the process group leader managed by ScriptExecutor.
     /// Nil for logs from before this feature shipped, and for runs whose
@@ -111,7 +116,7 @@ public final class ExecutionLog {
     public static func history(for taskID: UUID, limit: Int? = nil) -> FetchDescriptor<ExecutionLog> {
         var descriptor = FetchDescriptor<ExecutionLog>(
             predicate: #Predicate { $0.task?.id == taskID },
-            sortBy: [SortDescriptor(\ExecutionLog.startedAt, order: .reverse), SortDescriptor(\ExecutionLog.id)]
+            sortBy: [SortDescriptor(\ExecutionLog.startedAt, order: .reverse), SortDescriptor(\ExecutionLog.id, order: .reverse)]
         )
         descriptor.fetchLimit = limit
         return descriptor
@@ -125,11 +130,15 @@ public final class ExecutionLog {
     /// status, which is the part users actually look at. Earlier versions
     /// kept the prefix and silently dropped the failure context.
     public static func truncateOutput(_ output: String) -> String {
-        if output.utf8.count > maxOutputSize {
-            let truncated = String(output.suffix(maxOutputSize / 2))
-            return "--- 输出已截断 (超过 512KB，仅显示末尾) ---\n\n" + truncated
-        }
-        return output
+        guard output.utf8.count > maxOutputSize else { return output }
+        let marker = "--- 输出已截断 (超过 512KB，仅显示末尾) ---\n\n"
+        return marker + tail(output, bytes: maxOutputSize - marker.utf8.count)
+    }
+
+    public static func tail(_ output: String, bytes: Int) -> String {
+        var tail = output.utf8.suffix(max(0, bytes))
+        while let first = tail.first, first & 0xc0 == 0x80 { tail = tail.dropFirst() }
+        return String(decoding: tail, as: UTF8.self)
     }
 
     /// Human-readable duration from a raw millisecond count.

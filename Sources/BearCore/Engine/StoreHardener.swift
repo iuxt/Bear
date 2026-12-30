@@ -2,21 +2,13 @@ import Foundation
 import SQLite3
 import os
 
-/// Hardens the SwiftData SQLite store against the "data stranded in WAL" class of bug.
-///
-/// SwiftData opens SQLite in WAL journal mode by default. Writes land in a `-wal`
-/// sidecar file first and are only merged into the main `.store` on checkpoint. If
-/// the app is replaced/killed/restored before a checkpoint, whatever sat in the WAL
-/// can be discarded on the next open, silently losing data.
-///
-/// This type forces a checkpoint and switches the file to DELETE journal mode, so
-/// every transaction writes straight to the main file. It must run BEFORE any
-/// `ModelContainer` opens the store, otherwise SwiftData will hold the connection
-/// and SQLite won't let us change the mode.
+/// Best-effort WAL checkpoints before opening and when shutting down.
+/// Keep SQLite's journal mode intact. Store snapshots must still include
+/// committed WAL pages if another connection prevented a checkpoint.
 public enum StoreHardener {
     private static let logger = Logger(subsystem: "iuxt.bear", category: "StoreHardener")
 
-    /// Flush any pending WAL into the main DB and switch to DELETE journal mode.
+    /// Try to flush pending WAL pages into the main database.
     /// No-op if the store doesn't exist yet (first launch).
     public static func hardenStore(at url: URL) {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
@@ -31,11 +23,6 @@ public enum StoreHardener {
         }
         defer { sqlite3_close(db) }
 
-        // Force any WAL contents into the main DB file and truncate the -wal file.
-        // TRUNCATE is the strongest checkpoint mode — it blocks until all writers
-        // have drained and shrinks the -wal file to zero bytes. This is the key
-        // safety net: any data stranded in a -wal left by a previous launch gets
-        // merged into the main store here, before SwiftData even opens the file.
         runPragma(db: db, sql: "PRAGMA wal_checkpoint(TRUNCATE);", action: "checkpoint WAL")
     }
 

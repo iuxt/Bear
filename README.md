@@ -44,6 +44,10 @@
 
 ## User guide
 
+### Local database
+
+Release builds store tasks and run history in `~/Library/Application Support/iuxt.bear/default.store`. Bear upgrades older databases on a temporary copy and checks task and run IDs before replacing the store. It keeps the original in a sibling `recovery-original-<UUID>/` folder. Protect these copies because they can contain scripts, environment variables and output. Use **Export All Records** for routine backups.
+
 ### Import and export
 
 Choose **Export All Records** in **Settings → Import & Export** or the **File** menu to save tasks, run counts, retained history and associated output files in one `.bearrecords` file. Keep it safe. The file is unencrypted and may contain scripts, environment variables and sensitive output. Move external scripts, standalone streaming logs and app preferences separately.
@@ -65,6 +69,8 @@ Run supervised programs in the foreground. A shell script can use `exec` to repl
 ### Log files
 
 Each scheduled execution creates a separate `.log` file under `~/Library/Logs/Bear/iuxt.bear/<task name>/`, matching its Recent Runs entry. Open the log folder from the task detail view or reveal an individual execution's file in Finder. Characters that cannot be used in folder names are replaced with `-`. Each execution file is capped at 10 MiB and ends with a truncation notice when it reaches the limit. Recent Runs keeps a bounded tail of the execution output.
+
+For new scheduled runs, Bear caches up to the last 8 KiB of each large stream that it can locate exactly in the run file. Details and exports verify the saved range before using it. If the file disappears or the range changes, the cached tail remains available. Manual runs, failed file writes and unmatched streams retain the existing 512 KiB limit per stream.
 
 **Clear Logs** deletes completed scheduled executions' `.log` files and Recent Runs records, and clears the displayed output. The execution count used by scheduling is preserved. An active execution keeps its current record and its file is emptied in place so it can continue writing new output. Manual tasks and background processes empty their files in place, including rotation archives. Deleting execution records or cleaning up expired history also removes their files.
 

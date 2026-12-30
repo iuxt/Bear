@@ -12,11 +12,12 @@ struct LogListView: View {
 
     nonisolated static func descriptor(status: ExecutionStatus?, limited: Bool) -> FetchDescriptor<ExecutionLog> {
         var descriptor = FetchDescriptor<ExecutionLog>(
-            predicate: #Predicate { $0.task?.isBackgroundService != true },
-            sortBy: [SortDescriptor(\ExecutionLog.startedAt, order: .reverse)]
+            predicate: #Predicate { $0.task?.kindRaw != "service" },
+            sortBy: [SortDescriptor(\ExecutionLog.startedAt, order: .reverse),
+                     SortDescriptor(\ExecutionLog.id, order: .reverse)]
         )
         if let raw = status?.rawValue {
-            descriptor.predicate = #Predicate { $0.task?.isBackgroundService != true && $0.statusRaw == raw }
+            descriptor.predicate = #Predicate { $0.task?.kindRaw != "service" && $0.statusRaw == raw }
         }
         if limited { descriptor.fetchLimit = 2_000 }
         return descriptor

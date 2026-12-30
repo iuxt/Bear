@@ -415,15 +415,25 @@ final class ScriptExecutor: ObservableObject {
             )
         }
 
+        let endTime = Date()
+        let durationMs = Int(endTime.timeIntervalSince(startTime) * 1000)
+        var stored = StoredLogOutput(stdout: ExecutionLog.truncateOutput(result.stdout),
+                                     stderr: ExecutionLog.truncateOutput(result.stderr))
+        if hasHistoryFile, let writer = logFileWriter, writer.hasCompleteFile,
+           result.stdout.utf8.count > StoredLogOutput.previewBytes || result.stderr.utf8.count > StoredLogOutput.previewBytes {
+            stored = await Task.detached(priority: .utility) { [stored] in
+                StoredLogOutput(stdout: stored.stdout, stderr: stored.stderr,
+                                file: StoredLogOutput.readFile(at: writer.fileURL))
+            }.value
+        }
+
         // A Clear may arrive after the worker captured its final result but
         // before this continuation resumes. Do not restore pre-clear output.
         if let output = executionOutputs[taskId], result.outputGeneration != output.generation {
             result = ProcessResult(stdout: "", stderr: "", exitCode: result.exitCode,
                                    status: result.status, canRestart: result.canRestart)
+            stored = StoredLogOutput(stdout: "", stderr: "")
         }
-
-        let endTime = Date()
-        let durationMs = Int(endTime.timeIntervalSince(startTime) * 1000)
 
         // Both objects are retained by this run. Check their attachment
         // before touching any persisted field, including their UUIDs.
@@ -437,8 +447,11 @@ final class ScriptExecutor: ObservableObject {
         let completedLog = (isBackgroundService ? nil : liveLog) ?? ExecutionLog(triggeredBy: triggeredBy)
         completedLog.id = logId
         completedLog.startedAt = startTime
-        completedLog.stdout = ExecutionLog.truncateOutput(result.stdout)
-        completedLog.stderr = ExecutionLog.truncateOutput(result.stderr)
+        if stored.ranges != nil && (completedLog.outputFilePath == nil || completedLog.outputFileDeleted) {
+            stored = StoredLogOutput(stdout: ExecutionLog.truncateOutput(result.stdout),
+                                     stderr: ExecutionLog.truncateOutput(result.stderr))
+        }
+        stored.apply(to: completedLog)
         completedLog.exitCode = result.exitCode
         completedLog.status = result.status
         completedLog.finishedAt = endTime
@@ -571,6 +584,7 @@ final class ScriptExecutor: ObservableObject {
             } else {
                 log.stdout = nil
                 log.stderr = nil
+                log.outputFileRanges = nil
             }
         }
         try context.save()

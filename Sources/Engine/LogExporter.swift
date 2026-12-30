@@ -147,12 +147,13 @@ struct LogExporter {
         }
         lines.append(sep)
 
-        if let stdout = log.stdout, !stdout.isEmpty {
+        let output = StoredLogOutput(log).resolved(at: log.outputFilePath)
+        if let stdout = output.stdout, !stdout.isEmpty {
             lines.append("STDOUT:")
             lines.append(stdout)
         }
-        if let stderr = log.stderr, !stderr.isEmpty {
-            if log.stdout?.isEmpty == false { lines.append("") }
+        if let stderr = output.stderr, !stderr.isEmpty {
+            if output.stdout?.isEmpty == false { lines.append("") }
             lines.append("STDERR:")
             lines.append(stderr)
         }

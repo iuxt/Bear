@@ -622,12 +622,12 @@ struct TaskDetailView: View {
     /// "what did it print this time?" without a trip into the logs sheet.
     private var lastOutputCard: some View {
         let latest = recentLogs.first { $0.modelContext != nil }
-        // Prefer stdout, fall back to stderr — the same rule notifications use,
-        // so the card and the banner never disagree about "the output".
-        let raw: String = latest.map {
-            let out = $0.stdout ?? ""
-            return ScriptExecutor.hasMeaningfulContent(out) ? out : ($0.stderr ?? "")
-        } ?? ""
+        return WithLogOutput(log: latest) { output, loading in
+            lastOutputCard(latest: latest, raw: output.preferredText, loading: loading)
+        }
+    }
+
+    private func lastOutputCard(latest: ExecutionLog?, raw: String, loading: Bool) -> some View {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let isTruncated = trimmed.count > Self.lastOutputPreviewLimit
         let preview = isTruncated ? String(trimmed.prefix(Self.lastOutputPreviewLimit)) : trimmed
@@ -685,6 +685,7 @@ struct TaskDetailView: View {
                             } label: {
                                 Label(L10n.tr("task.detail.last_output.copy"), systemImage: "doc.on.doc")
                             }
+                            .disabled(loading)
                             .pointerCursor()
 
                             Button {

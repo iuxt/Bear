@@ -87,8 +87,6 @@ struct RecordArchive: Sendable {
             finishedAt = log.finishedAt
             status = log.status
             exitCode = log.exitCode
-            stdout = log.stdout
-            stderr = log.stderr
             durationMs = log.durationMs
             triggeredBy = log.triggeredBy
             outputFileDeleted = log.outputFileDeleted
@@ -101,6 +99,10 @@ struct RecordArchive: Sendable {
             } else {
                 output = nil
             }
+            // Preserve the v1 archive format, including separate stream text.
+            let streams = StoredLogOutput(log).resolved(from: output)
+            stdout = streams.stdout
+            stderr = streams.stderr
         }
 
         func insert(task: ScheduledTask?, into context: ModelContext, directory: URL?, asOf date: Date) throws {
@@ -111,8 +113,7 @@ struct RecordArchive: Sendable {
             log.status = status == .running ? .cancelled : status
             log.finishedAt = status == .running ? max(startedAt, date) : finishedAt
             log.exitCode = exitCode
-            log.stdout = stdout
-            log.stderr = stderr
+            StoredLogOutput(stdout: stdout, stderr: stderr, file: output).apply(to: log)
             log.durationMs = durationMs
             log.outputFileDeleted = outputFileDeleted
             if let output, let directory {

@@ -159,12 +159,20 @@ public enum ScheduleType: String, Codable, CaseIterable, Sendable {
 
 // MARK: - Model
 
+public enum TaskKind: String, Codable, Sendable {
+    case scheduled, manual, service
+
+    public init(manual: Bool, service: Bool) {
+        self = service ? .service : (manual ? .manual : .scheduled)
+    }
+}
+
 @Model
 public final class ScheduledTask {
-    public var id: UUID
-    // Retained only for compatibility with existing SwiftData stores.
-    // Task identity uses UUID; new tasks no longer allocate serial numbers.
-    public var serialNumber: Int = 0
+    @available(macOS 15, *)
+    #Index<ScheduledTask>([\.nextRunAt])
+
+    @Attribute(.unique) public var id: UUID
     public var name: String
     public var scriptBody: String
     public var scriptFilePath: String?
@@ -202,14 +210,27 @@ public final class ScheduledTask {
     public var additionalTimesJSON: String?
 
     public var isEnabled: Bool
-    /// When true, the task has no schedule — it only runs when triggered manually
-    /// (right-click "Run", menu bar ▶, etc.). All schedule fields are ignored.
-    /// Default `false` preserves legacy behavior on SwiftData migration.
-    public var isManualOnly: Bool = false
-    /// A long-running command managed by Bear. Background programs are
-    /// also manual-only from the scheduler's perspective, but get service
-    /// lifecycle features such as auto-start, restart policy and rotating logs.
-    public var isBackgroundService: Bool = false
+    public private(set) var kindRaw: String = "scheduled"
+    public var kind: TaskKind {
+        get { TaskKind(rawValue: kindRaw) ?? .manual }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    // Compatibility accessors for callers that set individual flags.
+    public var isManualOnly: Bool {
+        get { kind != .scheduled }
+        set {
+            if !newValue { kind = .scheduled }
+            else if kind == .scheduled { kind = .manual }
+        }
+    }
+    public var isBackgroundService: Bool {
+        get { kind == .service }
+        set {
+            if newValue { kind = .service }
+            else if kind == .service { kind = .manual }
+        }
+    }
     public var serviceAutoStart: Bool = true
     public var serviceRestartPolicyRaw: String = ServiceRestartPolicy.onFailure.rawValue
     public var serviceRestartDelaySeconds: Int = 3

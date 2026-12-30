@@ -270,8 +270,7 @@ struct TaskListView: View {
         copy.notificationTemplate = task.notificationTemplate
         copy.strongReminder = task.strongReminder
         copy.ignoreExitCode = task.ignoreExitCode
-        copy.isManualOnly = task.isManualOnly
-        copy.isBackgroundService = task.isBackgroundService
+        copy.kind = task.kind
         copy.serviceAutoStart = !task.isBackgroundService && task.serviceAutoStart
         copy.serviceRestartPolicyRaw = task.serviceRestartPolicyRaw
         copy.serviceRestartDelaySeconds = task.serviceRestartDelaySeconds
